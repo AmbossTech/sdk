@@ -374,7 +374,7 @@ swap.expires_at; // the payer must send before then
 ```
 
 `options` returns estimates; `create` returns the exact amount and reuses an
-open quote for the same route. The receive completes, and `payment.completed`
+open quote for the same route and refund address. Call these from your server. The receive completes, and `payment.completed`
 fires, when the swap pays the invoice. A failed swap refunds to
 `refund_address`.
 

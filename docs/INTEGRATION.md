@@ -151,7 +151,9 @@ swap.expires_at; // the payer must send before then
 ```
 
 `options` gives an estimate; `create` gives the exact amount. Calling `create`
-again for the same route returns the open quote, not a new address. When the
+again for the same route and refund address returns the open quote, not a new
+address. Call it from your server: the API does not accept browser calls from
+other sites. When the
 swap pays the invoice, the receive completes and `payment.completed` fires as
 usual. If the payment cannot complete, the funds go back to `refund_address`.
 
