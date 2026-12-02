@@ -137,6 +137,8 @@ export type BitcoinAsset = {
   symbol: Scalars['String']['output'];
   taproot_asset_details?: Maybe<TaprootAssetDetails>;
   type: BitcoinAssetType;
+  /** False when wallet creation for this asset is blocked in live environments. Sandbox environments are not affected. */
+  wallet_creation_allowed: Scalars['Boolean']['output'];
   website_url?: Maybe<Scalars['String']['output']>;
 };
 
@@ -294,6 +296,7 @@ export type CreateLoopInSwapInput = {
 };
 
 export type CreatePaymentDestinationInput = {
+  crypto_address?: InputMaybe<CryptoAddressInput>;
   currency?: InputMaybe<PaymentDestinationCurrency>;
   environment_id: Scalars['String']['input'];
   label: Scalars['String']['input'];
@@ -321,12 +324,22 @@ export type CreateReceiveBolt11Input = {
   description_hash?: InputMaybe<Scalars['String']['input']>;
 };
 
-export type CreateReceiveTransactionInput = {
+export type CreateReceiveFiatAmountInput = {
+  /** Positive decimal with at most 2 decimals, e.g. "12.34" */
   amount: Scalars['String']['input'];
+  /** Only "USD" for now */
+  currency: Scalars['String']['input'];
+};
+
+export type CreateReceiveTransactionInput = {
+  /** Amount in the wallet asset's base unit. Set exactly one of amount and fiat_amount. */
+  amount?: InputMaybe<Scalars['String']['input']>;
   bolt11?: InputMaybe<CreateReceiveBolt11Input>;
   checkout?: InputMaybe<CreateCheckoutInput>;
   description?: InputMaybe<Scalars['String']['input']>;
   expires_in_seconds?: InputMaybe<Scalars['Int']['input']>;
+  /** Fiat price to receive. Converted to the wallet asset at the current rate. Set exactly one of amount and fiat_amount. */
+  fiat_amount?: InputMaybe<CreateReceiveFiatAmountInput>;
   idempotency_key?: InputMaybe<Scalars['String']['input']>;
   metadata?: InputMaybe<Scalars['String']['input']>;
   wallet_id: Scalars['String']['input'];
@@ -359,12 +372,29 @@ export type CreateServiceApiKeyResult = {
 export type CreateSwapInput = {
   /** Payer address on the same chain. A late or short payment goes back here. */
   refund_address: Scalars['String']['input'];
-  /** Only "USDT" for now */
+  /** An asset configured on that chain, such as "USDT". */
   source_asset: Scalars['String']['input'];
-  /** Only "tron" for now */
+  /** A configured chain, such as "tron" or "base". */
   source_chain: Scalars['String']['input'];
   /** The receive the swap pays */
   transaction_id: Scalars['String']['input'];
+};
+
+export type CreateSwapSendInput = {
+  /** Exact amount the recipient gets, in the asset base unit. It must be whole cents. */
+  amount: Scalars['String']['input'];
+  /** Asset the recipient gets, such as "USDT" or "USDC". */
+  destination_asset: Scalars['String']['input'];
+  /** Chain the recipient is paid on, such as "tron" or "base". */
+  destination_chain: Scalars['String']['input'];
+  idempotency_key?: InputMaybe<Scalars['String']['input']>;
+  /** Most sats the wallet may spend. The send is refused if the quote costs more. */
+  max_amount_sats?: InputMaybe<Scalars['String']['input']>;
+  metadata?: InputMaybe<Scalars['String']['input']>;
+  /** Recipient address on the destination chain. */
+  recipient_address: Scalars['String']['input'];
+  /** The live wallet that pays: BTC, or a Taproot Asset wallet through an RFQ sell */
+  wallet_id: Scalars['String']['input'];
 };
 
 export type CreateWebhookEndpointInput = {
@@ -391,6 +421,12 @@ export type CredentialMutationsStore_AdminArgs = {
 
 export type CredentialMutationsStore_ManagementArgs = {
   input: StoreManagementCredentialsInput;
+};
+
+export type CryptoAddressInput = {
+  address: Scalars['String']['input'];
+  asset: PaymentDestinationAsset;
+  chain: PaymentDestinationChain;
 };
 
 export type DateRangeInput = {
@@ -482,6 +518,8 @@ export type DestinationMutationsUpdateArgs = {
 };
 
 export type DestinationQueries = {
+  /** Chain and asset pairs a crypto address destination can use. */
+  crypto_routes: Array<PaymentDestinationCryptoRoute>;
   find_many: FindManyPaymentDestinations;
   find_one: PaymentDestination;
   id: Scalars['String']['output'];
@@ -629,6 +667,44 @@ export type IncreaseWithdrawalInput = {
   node_id: Scalars['String']['input'];
   password_hash?: InputMaybe<Scalars['String']['input']>;
 };
+
+export type KybEntityType =
+  | 'BUSINESS'
+  | 'INDIVIDUAL';
+
+export type KybMonthlyVolume =
+  | 'FROM_1M_TO_10M'
+  | 'FROM_10K_TO_100K'
+  | 'FROM_100K_TO_1M'
+  | 'OVER_10M'
+  | 'UNDER_10K';
+
+export type KybRegulatedSector =
+  | 'ADULT_CONTENT'
+  | 'CANNABIS'
+  | 'CURRENCY_EXCHANGE'
+  | 'FIREARMS'
+  | 'GAMBLING'
+  | 'MONEY_SERVICES'
+  | 'MONEY_TRANSMISSION'
+  | 'OTHER';
+
+export type KybStatus =
+  | 'APPROVED'
+  | 'DENIED'
+  | 'IN_REVIEW';
+
+export type KybTicketSize =
+  | 'FROM_1K_TO_10K'
+  | 'FROM_10_TO_100'
+  | 'FROM_100_TO_1K'
+  | 'OVER_10K'
+  | 'UNDER_10';
+
+export type KybUseCase =
+  | 'BOTH'
+  | 'END_USERS'
+  | 'OWN_ACCOUNT';
 
 export type Lease = {
   closed_at?: Maybe<Scalars['String']['output']>;
@@ -1065,6 +1141,31 @@ export type PaymentDestination = {
   value: PaymentDestinationValueObject;
 };
 
+/** Asset a crypto address destination gets. */
+export type PaymentDestinationAsset =
+  | 'USDC'
+  | 'USDT';
+
+/** Chain a crypto address destination is on. */
+export type PaymentDestinationChain =
+  | 'ARBITRUM'
+  | 'BASE'
+  | 'BSC'
+  | 'ETHEREUM'
+  | 'SOLANA'
+  | 'TRON';
+
+export type PaymentDestinationCryptoAddress = {
+  address: Scalars['String']['output'];
+  asset: PaymentDestinationAsset;
+  chain: PaymentDestinationChain;
+};
+
+export type PaymentDestinationCryptoRoute = {
+  asset: PaymentDestinationAsset;
+  chain: PaymentDestinationChain;
+};
+
 /** Fiat currency associated with a payment destination. */
 export type PaymentDestinationCurrency =
   | 'EUR'
@@ -1072,6 +1173,7 @@ export type PaymentDestinationCurrency =
   | 'USD';
 
 export type PaymentDestinationValueObject = {
+  crypto_address?: Maybe<PaymentDestinationCryptoAddress>;
   lightning_address?: Maybe<Scalars['String']['output']>;
 };
 
@@ -1150,6 +1252,14 @@ export type PaymentsEnvironment = {
 export type PaymentsEnvironmentType =
   | 'LIVE'
   | 'SANDBOX';
+
+export type PaymentsKyb = {
+  avg_ticket_size: KybTicketSize;
+  description: Scalars['String']['output'];
+  monthly_volume: KybMonthlyVolume;
+  regulated_sector?: Maybe<KybRegulatedSector>;
+  use_case: KybUseCase;
+};
 
 export type PaymentsOnboarding = {
   business_name: Scalars['String']['output'];
@@ -1285,10 +1395,22 @@ export type PublicMutationsCreate_SwapArgs = {
   input: CreateSwapInput;
 };
 
+export type PublicPaymentQueries = {
+  id: Scalars['String']['output'];
+  /** Chains and assets a payer can swap from to pay a receive, with an estimated price. Needs no login. */
+  swap_options: Array<SwapOption>;
+};
+
+
+export type PublicPaymentQueriesSwap_OptionsArgs = {
+  input: SwapOptionsInput;
+};
+
 export type PublicQueries = {
   assets: PublicAssetQueries;
   id: Scalars['String']['output'];
   offers: TradeOfferList;
+  payments: PublicPaymentQueries;
   quote: TradeQuote;
 };
 
@@ -1620,6 +1742,17 @@ export type StripePaymentMethod = {
   type: Scalars['String']['output'];
 };
 
+export type SubmitPaymentsKybInput = {
+  /** Acknowledges that Amboss Payments is fully self-custodial */
+  acknowledge_self_custody: Scalars['Boolean']['input'];
+  avg_ticket_size: KybTicketSize;
+  description: Scalars['String']['input'];
+  monthly_volume: KybMonthlyVolume;
+  /** Null when there is no regulated activity */
+  regulated_sector?: InputMaybe<KybRegulatedSector>;
+  use_case: KybUseCase;
+};
+
 export type SubmitPaymentsOnboardingInput = {
   business_name: Scalars['String']['input'];
   industry: Scalars['String']['input'];
@@ -1627,6 +1760,15 @@ export type SubmitPaymentsOnboardingInput = {
   /** ISO 3166-1 alpha-2 country code */
   jurisdiction: Scalars['String']['input'];
   website: Scalars['String']['input'];
+};
+
+export type SubmitTeamKybInput = {
+  /** Country of operation (business) or residence (individual), ISO 3166-1 alpha-2 */
+  country: Scalars['String']['input'];
+  entity_type: KybEntityType;
+  legal_name: Scalars['String']['input'];
+  /** Required for businesses */
+  website?: InputMaybe<Scalars['String']['input']>;
 };
 
 export type SubscriptionQueries = {
@@ -1671,6 +1813,39 @@ export type Swap = {
   source_chain: Scalars['String']['output'];
 };
 
+export type SwapOption = {
+  /** Estimated amount to send, in the asset base unit. create_swap gives the exact amount. */
+  amount_in: Scalars['String']['output'];
+  /** Decimals of the asset base unit */
+  decimals: Scalars['Int']['output'];
+  fee_asset: Scalars['String']['output'];
+  source_asset: Scalars['String']['output'];
+  source_chain: Scalars['String']['output'];
+  /** Total swap fee, in the fee asset base unit */
+  total_fee_amount?: Maybe<Scalars['String']['output']>;
+  /** Total swap fee in USD */
+  total_fee_usd?: Maybe<Scalars['String']['output']>;
+};
+
+export type SwapOptionsInput = {
+  /** The receive to pay */
+  transaction_id: Scalars['String']['input'];
+};
+
+export type SwapSend = {
+  /** Sats the wallet spends */
+  amount_in_sats: Scalars['String']['output'];
+  /** Amount the recipient gets, in the asset base unit */
+  amount_out: Scalars['String']['output'];
+  destination_asset: Scalars['String']['output'];
+  destination_chain: Scalars['String']['output'];
+  /** When the quote ends. Pay the send before then. */
+  expires_at: Scalars['String']['output'];
+  recipient_address: Scalars['String']['output'];
+  /** The Lightning send that pays the swap. Pay its payment_request to start the swap. */
+  transaction: PaymentsTransaction;
+};
+
 export type SwapTransactionType =
   | 'PURCHASE'
   | 'SALE';
@@ -1690,10 +1865,34 @@ export type Team = {
   encrypted_symmetric_key?: Maybe<Scalars['String']['output']>;
   has_password: Scalars['Boolean']['output'];
   id: Scalars['String']['output'];
+  kyb: TeamKybStatus;
   members: Array<TeamMember>;
   month_to_date_payment_volume_sats: Scalars['String']['output'];
   password_hash?: Maybe<Scalars['String']['output']>;
   payments_onboarding_status: TeamPaymentsOnboardingStatus;
+};
+
+export type TeamKyb = {
+  /** Country of operation (business) or residence (individual), ISO 3166-1 alpha-2 */
+  country: Scalars['String']['output'];
+  created_at: Scalars['String']['output'];
+  entity_type: KybEntityType;
+  id: Scalars['String']['output'];
+  /** Business legal name, or the person's full name */
+  legal_name: Scalars['String']['output'];
+  /** Null until the team activates Amboss Payments */
+  payments?: Maybe<PaymentsKyb>;
+  /** Screening result. Only DENIED matters until Payments is activated. */
+  status: KybStatus;
+  website?: Maybe<Scalars['String']['output']>;
+};
+
+export type TeamKybStatus = {
+  /** Only team admins can submit */
+  can_submit: Scalars['Boolean']['output'];
+  id: Scalars['String']['output'];
+  /** Latest submission; null until a team admin sets up the team */
+  submission?: Maybe<TeamKyb>;
 };
 
 export type TeamMember = {
@@ -1796,6 +1995,7 @@ export type TransactionMutations = {
   create_loop_in_swap: LoopInSwap;
   create_receive: PaymentsTransaction;
   create_send: PaymentsTransaction;
+  create_swap_send: SwapSend;
   id: Scalars['String']['output'];
 };
 
@@ -1812,6 +2012,11 @@ export type TransactionMutationsCreate_ReceiveArgs = {
 
 export type TransactionMutationsCreate_SendArgs = {
   input: CreateSendTransactionInput;
+};
+
+
+export type TransactionMutationsCreate_Swap_SendArgs = {
+  input: CreateSwapSendInput;
 };
 
 export type TransactionQueries = {
@@ -1905,7 +2110,11 @@ export type UserMutations = {
   check_team_password: CheckPasswordResult;
   request_transaction_export: RailsTxnsExportResult;
   store_team_password_and_keys: StorePasswordResult;
+  /** Activates Amboss Payments for the team */
+  submit_payments_kyb: TeamKyb;
   submit_payments_onboarding: PaymentsOnboarding;
+  /** Sets up or updates the team profile (business or individual) */
+  submit_team_kyb: TeamKyb;
 };
 
 
@@ -1930,8 +2139,18 @@ export type UserMutationsStore_Team_Password_And_KeysArgs = {
 };
 
 
+export type UserMutationsSubmit_Payments_KybArgs = {
+  input: SubmitPaymentsKybInput;
+};
+
+
 export type UserMutationsSubmit_Payments_OnboardingArgs = {
   input: SubmitPaymentsOnboardingInput;
+};
+
+
+export type UserMutationsSubmit_Team_KybArgs = {
+  input: SubmitTeamKybInput;
 };
 
 export type VerificationInfo = {
@@ -2109,6 +2328,20 @@ export type DeleteEnvironmentMutationVariables = Exact<{
 
 
 export type DeleteEnvironmentMutation = { payment: { environment: { delete: boolean } } };
+
+export type GetSwapOptionsQueryVariables = Exact<{
+  input: SwapOptionsInput;
+}>;
+
+
+export type GetSwapOptionsQuery = { public: { payments: { swap_options: Array<{ source_chain: string, source_asset: string, decimals: number, amount_in: string, total_fee_amount?: string | null, total_fee_usd?: string | null, fee_asset: string }> } } };
+
+export type CreateSwapMutationVariables = Exact<{
+  input: CreateSwapInput;
+}>;
+
+
+export type CreateSwapMutation = { public: { create_swap: { source_chain: string, source_asset: string, deposit_address: string, deposit_memo?: string | null, amount_in: string, expires_at: string } } };
 
 export type PaymentsCheckoutFieldsFragment = { id: string, url?: string | null, success_url?: string | null, return_url?: string | null, style_id?: string | null };
 
@@ -2401,6 +2634,37 @@ export const DeleteEnvironmentDocument = `
   }
 }
     `;
+export const GetSwapOptionsDocument = `
+    query GetSwapOptions($input: SwapOptionsInput!) {
+  public {
+    payments {
+      swap_options(input: $input) {
+        source_chain
+        source_asset
+        decimals
+        amount_in
+        total_fee_amount
+        total_fee_usd
+        fee_asset
+      }
+    }
+  }
+}
+    `;
+export const CreateSwapDocument = `
+    mutation CreateSwap($input: CreateSwapInput!) {
+  public {
+    create_swap(input: $input) {
+      source_chain
+      source_asset
+      deposit_address
+      deposit_memo
+      amount_in
+      expires_at
+    }
+  }
+}
+    `;
 export const GetTransactionDocument = `
     query GetTransaction($id: String!) {
   payment {
@@ -2564,6 +2828,12 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     },
     DeleteEnvironment(variables: DeleteEnvironmentMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<DeleteEnvironmentMutation> {
       return withWrapper((wrappedRequestHeaders) => client.request<DeleteEnvironmentMutation>({ document: DeleteEnvironmentDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'DeleteEnvironment', 'mutation', variables);
+    },
+    GetSwapOptions(variables: GetSwapOptionsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<GetSwapOptionsQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<GetSwapOptionsQuery>({ document: GetSwapOptionsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'GetSwapOptions', 'query', variables);
+    },
+    CreateSwap(variables: CreateSwapMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<CreateSwapMutation> {
+      return withWrapper((wrappedRequestHeaders) => client.request<CreateSwapMutation>({ document: CreateSwapDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'CreateSwap', 'mutation', variables);
     },
     GetTransaction(variables: GetTransactionQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<GetTransactionQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<GetTransactionQuery>({ document: GetTransactionDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'GetTransaction', 'query', variables);

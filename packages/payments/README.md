@@ -138,7 +138,7 @@ All verification failures throw `WebhookVerificationError` with a typed `code`:
 
 ## API resources
 
-All resource calls require `serviceApiKey`. Accessing `payments.environments`, `payments.wallets`, or `payments.transactions` without `serviceApiKey` throws `ConfigError`.
+Resource calls require `serviceApiKey`, except `payments.swaps`. Accessing `payments.environments`, `payments.wallets`, or `payments.transactions` without `serviceApiKey` throws `ConfigError`.
 
 ### Environments
 
@@ -350,6 +350,33 @@ To retry a self-payment, pass the flag again:
 It relies on a cached macaroon: call `prepareSend({ walletId, password })`
 or `send` before retrying. Without one, it fails with a `PaymentSendError` asking you to
 prepare the wallet first.
+
+### Swaps
+
+Let a payer pay a receive with a stablecoin, such as USDT on Tron. These calls
+need no API key. The receive must be on a live BTC wallet.
+
+```ts
+const options = await payments.swaps.options(transaction.id);
+// [{ source_chain: 'tron', source_asset: 'USDT', decimals: 6, amount_in: '21450000', ... }]
+
+const swap = await payments.swaps.create({
+  transaction_id: transaction.id,
+  source_chain: 'tron',
+  source_asset: 'USDT',
+  refund_address: payerTronAddress, // the payer's address on the same chain
+});
+
+swap.deposit_address; // show to the payer
+swap.amount_in; // exact amount to send, in the asset base unit
+swap.deposit_memo; // add it when it is not null
+swap.expires_at; // the payer must send before then
+```
+
+`options` returns estimates; `create` returns the exact amount and reuses an
+open quote for the same route and refund address. Call these from your server. The receive completes, and `payment.completed`
+fires, when the swap pays the invoice. A failed swap refunds to
+`refund_address`.
 
 ## Examples
 

@@ -127,6 +127,11 @@ type BitcoinAsset {
   symbol: String!
   taproot_asset_details: TaprootAssetDetails
   type: BitcoinAssetType!
+
+  """
+  False when wallet creation for this asset is blocked in live environments. Sandbox environments are not affected.
+  """
+  wallet_creation_allowed: Boolean!
   website_url: String
 }
 
@@ -266,6 +271,7 @@ input CreateLoopInSwapInput {
 }
 
 input CreatePaymentDestinationInput {
+  crypto_address: CryptoAddressInput
   currency: PaymentDestinationCurrency
   environment_id: String!
   label: String!
@@ -293,12 +299,30 @@ input CreateReceiveBolt11Input {
   description_hash: String
 }
 
-input CreateReceiveTransactionInput {
+input CreateReceiveFiatAmountInput {
+  """
+  Positive decimal with at most 2 decimals, e.g. "12.34"
+  """
   amount: String!
+
+  """Only "USD" for now"""
+  currency: String!
+}
+
+input CreateReceiveTransactionInput {
+  """
+  Amount in the wallet asset's base unit. Set exactly one of amount and fiat_amount.
+  """
+  amount: String
   bolt11: CreateReceiveBolt11Input
   checkout: CreateCheckoutInput
   description: String
   expires_in_seconds: Int
+
+  """
+  Fiat price to receive. Converted to the wallet asset at the current rate. Set exactly one of amount and fiat_amount.
+  """
+  fiat_amount: CreateReceiveFiatAmountInput
   idempotency_key: String
   metadata: String
   wallet_id: String!
@@ -335,14 +359,42 @@ input CreateSwapInput {
   """
   refund_address: String!
 
-  """Only "USDT" for now"""
+  """An asset configured on that chain, such as "USDT"."""
   source_asset: String!
 
-  """Only "tron" for now"""
+  """A configured chain, such as "tron" or "base"."""
   source_chain: String!
 
   """The receive the swap pays"""
   transaction_id: String!
+}
+
+input CreateSwapSendInput {
+  """
+  Exact amount the recipient gets, in the asset base unit. It must be whole cents.
+  """
+  amount: String!
+
+  """Asset the recipient gets, such as "USDT" or "USDC"."""
+  destination_asset: String!
+
+  """Chain the recipient is paid on, such as "tron" or "base"."""
+  destination_chain: String!
+  idempotency_key: String
+
+  """
+  Most sats the wallet may spend. The send is refused if the quote costs more.
+  """
+  max_amount_sats: String
+  metadata: String
+
+  """Recipient address on the destination chain."""
+  recipient_address: String!
+
+  """
+  The live wallet that pays: BTC, or a Taproot Asset wallet through an RFQ sell
+  """
+  wallet_id: String!
 }
 
 input CreateWebhookEndpointInput {
@@ -359,6 +411,12 @@ type CreateWebhookEndpointResult {
 type CredentialMutations {
   store_admin(input: StoreAdminCredentialsInput!): Boolean!
   store_management(input: StoreManagementCredentialsInput!): Boolean!
+}
+
+input CryptoAddressInput {
+  address: String!
+  asset: PaymentDestinationAsset!
+  chain: PaymentDestinationChain!
 }
 
 input DateRangeInput {
@@ -440,6 +498,8 @@ type DestinationMutations {
 }
 
 type DestinationQueries {
+  """Chain and asset pairs a crypto address destination can use."""
+  crypto_routes: [PaymentDestinationCryptoRoute!]!
   find_many: FindManyPaymentDestinations!
   find_one(id: String!): PaymentDestination!
   id: String!
@@ -549,6 +609,50 @@ input IncreaseWithdrawalInput {
   amount_sats: String!
   node_id: String!
   password_hash: String
+}
+
+enum KybEntityType {
+  BUSINESS
+  INDIVIDUAL
+}
+
+enum KybMonthlyVolume {
+  FROM_1M_TO_10M
+  FROM_10K_TO_100K
+  FROM_100K_TO_1M
+  OVER_10M
+  UNDER_10K
+}
+
+enum KybRegulatedSector {
+  ADULT_CONTENT
+  CANNABIS
+  CURRENCY_EXCHANGE
+  FIREARMS
+  GAMBLING
+  MONEY_SERVICES
+  MONEY_TRANSMISSION
+  OTHER
+}
+
+enum KybStatus {
+  APPROVED
+  DENIED
+  IN_REVIEW
+}
+
+enum KybTicketSize {
+  FROM_1K_TO_10K
+  FROM_10_TO_100
+  FROM_100_TO_1K
+  OVER_10K
+  UNDER_10
+}
+
+enum KybUseCase {
+  BOTH
+  END_USERS
+  OWN_ACCOUNT
 }
 
 type Lease {
@@ -910,6 +1014,33 @@ type PaymentDestination {
   value: PaymentDestinationValueObject!
 }
 
+"""Asset a crypto address destination gets."""
+enum PaymentDestinationAsset {
+  USDC
+  USDT
+}
+
+"""Chain a crypto address destination is on."""
+enum PaymentDestinationChain {
+  ARBITRUM
+  BASE
+  BSC
+  ETHEREUM
+  SOLANA
+  TRON
+}
+
+type PaymentDestinationCryptoAddress {
+  address: String!
+  asset: PaymentDestinationAsset!
+  chain: PaymentDestinationChain!
+}
+
+type PaymentDestinationCryptoRoute {
+  asset: PaymentDestinationAsset!
+  chain: PaymentDestinationChain!
+}
+
 """Fiat currency associated with a payment destination."""
 enum PaymentDestinationCurrency {
   EUR
@@ -918,6 +1049,7 @@ enum PaymentDestinationCurrency {
 }
 
 type PaymentDestinationValueObject {
+  crypto_address: PaymentDestinationCryptoAddress
   lightning_address: String
 }
 
@@ -1004,6 +1136,14 @@ type PaymentsEnvironment {
 enum PaymentsEnvironmentType {
   LIVE
   SANDBOX
+}
+
+type PaymentsKyb {
+  avg_ticket_size: KybTicketSize!
+  description: String!
+  monthly_volume: KybMonthlyVolume!
+  regulated_sector: KybRegulatedSector
+  use_case: KybUseCase!
 }
 
 type PaymentsOnboarding {
@@ -1134,10 +1274,20 @@ type PublicMutations {
   id: String!
 }
 
+type PublicPaymentQueries {
+  id: String!
+
+  """
+  Chains and assets a payer can swap from to pay a receive, with an estimated price. Needs no login.
+  """
+  swap_options(input: SwapOptionsInput!): [SwapOption!]!
+}
+
 type PublicQueries {
   assets: PublicAssetQueries!
   id: String!
   offers(input: OfferInput!): TradeOfferList!
+  payments: PublicPaymentQueries!
   quote(input: QuoteInput!): TradeQuote!
 }
 
@@ -1465,6 +1615,18 @@ type StripePaymentMethod {
   type: String!
 }
 
+input SubmitPaymentsKybInput {
+  """Acknowledges that Amboss Payments is fully self-custodial"""
+  acknowledge_self_custody: Boolean!
+  avg_ticket_size: KybTicketSize!
+  description: String!
+  monthly_volume: KybMonthlyVolume!
+
+  """Null when there is no regulated activity"""
+  regulated_sector: KybRegulatedSector
+  use_case: KybUseCase!
+}
+
 input SubmitPaymentsOnboardingInput {
   business_name: String!
   industry: String!
@@ -1473,6 +1635,18 @@ input SubmitPaymentsOnboardingInput {
   """ISO 3166-1 alpha-2 country code"""
   jurisdiction: String!
   website: String!
+}
+
+input SubmitTeamKybInput {
+  """
+  Country of operation (business) or residence (individual), ISO 3166-1 alpha-2
+  """
+  country: String!
+  entity_type: KybEntityType!
+  legal_name: String!
+
+  """Required for businesses"""
+  website: String
 }
 
 type SubscriptionQueries {
@@ -1517,6 +1691,49 @@ type Swap {
   source_chain: String!
 }
 
+type SwapOption {
+  """
+  Estimated amount to send, in the asset base unit. create_swap gives the exact amount.
+  """
+  amount_in: String!
+
+  """Decimals of the asset base unit"""
+  decimals: Int!
+  fee_asset: String!
+  source_asset: String!
+  source_chain: String!
+
+  """Total swap fee, in the fee asset base unit"""
+  total_fee_amount: String
+
+  """Total swap fee in USD"""
+  total_fee_usd: String
+}
+
+input SwapOptionsInput {
+  """The receive to pay"""
+  transaction_id: String!
+}
+
+type SwapSend {
+  """Sats the wallet spends"""
+  amount_in_sats: String!
+
+  """Amount the recipient gets, in the asset base unit"""
+  amount_out: String!
+  destination_asset: String!
+  destination_chain: String!
+
+  """When the quote ends. Pay the send before then."""
+  expires_at: String!
+  recipient_address: String!
+
+  """
+  The Lightning send that pays the swap. Pay its payment_request to start the swap.
+  """
+  transaction: PaymentsTransaction!
+}
+
 enum SwapTransactionType {
   PURCHASE
   SALE
@@ -1537,10 +1754,40 @@ type Team {
   encrypted_symmetric_key: String
   has_password: Boolean!
   id: String!
+  kyb: TeamKybStatus!
   members: [TeamMember!]!
   month_to_date_payment_volume_sats: String!
   password_hash: String
   payments_onboarding_status: TeamPaymentsOnboardingStatus!
+}
+
+type TeamKyb {
+  """
+  Country of operation (business) or residence (individual), ISO 3166-1 alpha-2
+  """
+  country: String!
+  created_at: String!
+  entity_type: KybEntityType!
+  id: String!
+
+  """Business legal name, or the person's full name"""
+  legal_name: String!
+
+  """Null until the team activates Amboss Payments"""
+  payments: PaymentsKyb
+
+  """Screening result. Only DENIED matters until Payments is activated."""
+  status: KybStatus!
+  website: String
+}
+
+type TeamKybStatus {
+  """Only team admins can submit"""
+  can_submit: Boolean!
+  id: String!
+
+  """Latest submission; null until a team admin sets up the team"""
+  submission: TeamKyb
 }
 
 type TeamMember {
@@ -1638,6 +1885,7 @@ type TransactionMutations {
   create_loop_in_swap(input: CreateLoopInSwapInput!): LoopInSwap!
   create_receive(input: CreateReceiveTransactionInput!): PaymentsTransaction!
   create_send(input: CreateSendTransactionInput!): PaymentsTransaction!
+  create_swap_send(input: CreateSwapSendInput!): SwapSend!
   id: String!
 }
 
@@ -1717,7 +1965,13 @@ type UserMutations {
   check_team_password(password_hash: String!): CheckPasswordResult!
   request_transaction_export(input: RailsTxnsExportInput!): RailsTxnsExportResult!
   store_team_password_and_keys(encrypted_symmetric_key: String!, password_hash: String!): StorePasswordResult!
+
+  """Activates Amboss Payments for the team"""
+  submit_payments_kyb(input: SubmitPaymentsKybInput!): TeamKyb!
   submit_payments_onboarding(input: SubmitPaymentsOnboardingInput!): PaymentsOnboarding!
+
+  """Sets up or updates the team profile (business or individual)"""
+  submit_team_kyb(input: SubmitTeamKybInput!): TeamKyb!
 }
 
 type VerificationInfo {

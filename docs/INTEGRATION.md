@@ -126,6 +126,37 @@ Pass `checkout: {}` for a page with no URLs or branding. The page lives as long
 as the invoice. Still wait for the `payment.completed` webhook before you ship
 the order: the payer might never reach your `success_url`.
 
+### Paying with a stablecoin
+
+A payer without Lightning can pay the same receive with a stablecoin, such as
+USDT on Tron. The swap converts their deposit and pays the invoice for them.
+These two calls need no API key, so `payments.swaps` works without
+`serviceApiKey`. The receive must be on a live BTC wallet.
+
+```ts
+const options = await payments.swaps.options(transaction.id);
+// [{ source_chain: 'tron', source_asset: 'USDT', decimals: 6, amount_in: '21450000', ... }]
+
+const swap = await payments.swaps.create({
+  transaction_id: transaction.id,
+  source_chain: 'tron',
+  source_asset: 'USDT',
+  refund_address: payerTronAddress, // the payer's address on the same chain
+});
+
+swap.deposit_address; // show to the payer
+swap.amount_in; // exact amount to send, in the asset base unit
+swap.deposit_memo; // add it when it is not null
+swap.expires_at; // the payer must send before then
+```
+
+`options` gives an estimate; `create` gives the exact amount. Calling `create`
+again for the same route and refund address returns the open quote, not a new
+address. Call it from your server: the API does not accept browser calls from
+other sites. When the
+swap pays the invoice, the receive completes and `payment.completed` fires as
+usual. If the payment cannot complete, the funds go back to `refund_address`.
+
 ## Step 4 — Send a payment
 
 `send` creates the transaction, decrypts your node's admin macaroon

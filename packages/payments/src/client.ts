@@ -1,6 +1,7 @@
 import { AmbossClient, type ClientConfig } from '@ambosstech/core';
 
 import { Environments } from './resources/environments.js';
+import { Swaps } from './resources/swaps.js';
 import { Transactions } from './resources/transactions.js';
 import { Wallets } from './resources/wallets.js';
 import type { PrepareSendParams } from './resources/transactions.types.js';
@@ -27,6 +28,7 @@ export class Payments extends AmbossClient {
   #environments?: Environments;
   #wallets?: Wallets;
   #transactions?: Transactions;
+  #swaps?: Swaps;
 
   constructor(config: PaymentsConfig = {}) {
     super(config);
@@ -77,6 +79,12 @@ export class Payments extends AmbossClient {
     this.requireServiceApiKey('payments.transactions');
     this.#transactions ??= new Transactions(this.graphqlClient);
     return this.#transactions;
+  }
+
+  // Needs no serviceApiKey: the swap calls are public, made for the payer.
+  get swaps(): Swaps {
+    this.#swaps ??= new Swaps(this.graphqlClient);
+    return this.#swaps;
   }
 
   static webhooks = Webhooks;
