@@ -1,0 +1,28 @@
+query GetSwapOptions($input: SwapOptionsInput!) {
+  public {
+    payments {
+      swap_options(input: $input) {
+        source_chain
+        source_asset
+        decimals
+        amount_in
+        total_fee_amount
+        total_fee_usd
+        fee_asset
+      }
+    }
+  }
+}
+
+mutation CreateSwap($input: CreateSwapInput!) {
+  public {
+    create_swap(input: $input) {
+      source_chain
+      source_asset
+      deposit_address
+      deposit_memo
+      amount_in
+      expires_at
+    }
+  }
+}

@@ -11,7 +11,7 @@ Monorepo of Amboss TypeScript SDKs. Two packages:
 | Package                | Path                | Purpose                                              |
 | ---------------------- | ------------------- | ---------------------------------------------------- |
 | `@ambosstech/core`     | `packages/core`     | Shared client, errors, GraphQL transport             |
-| `@ambosstech/payments` | `packages/payments` | Payments API: environments, wallets, transactions, webhooks |
+| `@ambosstech/payments` | `packages/payments` | Payments API: environments, wallets, transactions, swaps, webhooks |
 
 ## Commands
 
@@ -72,6 +72,7 @@ Resource getters are lazy and call `requireServiceApiKey`:
 | `.environments` | `Environments` | `list()`, `get(id)`, `create(input)`, `delete(id)`            |
 | `.wallets`      | `Wallets`      | `list({ environmentId })`, `get(id)`, `create(input)`, `delete(id)` |
 | `.transactions` | `Transactions` | `findOne(id)`, `findMany(params)`, `createReceive(input)`, `send(params)`, `retryPayment(paymentId, options?)`, `prepareSend(params)`, `isSendReady(walletId)`, `forgetSend(walletId)` |
+| `.swaps`        | `Swaps`        | `options(transactionId)`, `create(input)` — does NOT require any API key (public stablecoin swap API) |
 | `.webhooks`     | `Webhooks`     | `verify(input)` — does NOT require any API key                |
 
 `Payments.webhooks` is also a static reference to `Webhooks` for stateless use.

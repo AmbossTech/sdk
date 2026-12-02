@@ -1,4 +1,5 @@
 import type { Environments } from './resources/environments.js';
+import type { Swaps } from './resources/swaps.js';
 import type { Transactions } from './resources/transactions.js';
 import type { Wallets } from './resources/wallets.js';
 
@@ -7,6 +8,7 @@ export { Webhooks } from './resources/webhooks.js';
 export { Environments } from './resources/environments.js';
 export { Wallets } from './resources/wallets.js';
 export { Transactions } from './resources/transactions.js';
+export { Swaps } from './resources/swaps.js';
 
 export { WebhookVerificationError, DecryptionError, PaymentSendError } from './errors.js';
 export type { WebhookVerificationErrorCode } from './errors.js';
@@ -27,6 +29,10 @@ export type { NodePaymentResult, PaymentLifecycleStatus } from './node/types.js'
 // classes themselves rather than duplicating the generated types by hand.
 export type CreateReceiveParams = Parameters<Transactions['createReceive']>[0];
 export type CreateReceiveResult = Awaited<ReturnType<Transactions['createReceive']>>;
+
+export type SwapOption = Awaited<ReturnType<Swaps['options']>>[number];
+export type CreateSwapParams = Parameters<Swaps['create']>[0];
+export type CreateSwapResult = Awaited<ReturnType<Swaps['create']>>;
 
 export type CreateWalletParams = Parameters<Wallets['create']>[0];
 export type CreateWalletResult = Awaited<ReturnType<Wallets['create']>>;
