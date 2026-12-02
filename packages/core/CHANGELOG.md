@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/AmbossTech/sdk/compare/core-v0.6.0...core-v0.7.0) (2026-12-02)
+
+
+### Features
+
+* **payments:** pay a receive with a stablecoin [AMB-3893] ([#67](https://github.com/AmbossTech/sdk/issues/67)) ([5466365](https://github.com/AmbossTech/sdk/commit/54663658e7f585b270cbcd8c096b188fc2c82ac0))
+
 ## [0.6.0](https://github.com/AmbossTech/sdk/compare/core-v0.5.0...core-v0.6.0) (2026-11-20)
 
 
