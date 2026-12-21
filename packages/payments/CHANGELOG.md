@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.0](https://github.com/AmbossTech/sdk/compare/payments-v1.4.0...payments-v1.5.0) (2026-12-21)
+
+
+### Features
+
+* **payments:** add wallet_ids to webhook endpoint types ([#69](https://github.com/AmbossTech/sdk/issues/69)) ([f5532ad](https://github.com/AmbossTech/sdk/commit/f5532ad16b306fedb00c5de1cf06ebbb26aa8702))
+* **payments:** pay a receive with a stablecoin [AMB-3893] ([#67](https://github.com/AmbossTech/sdk/issues/67)) ([5466365](https://github.com/AmbossTech/sdk/commit/54663658e7f585b270cbcd8c096b188fc2c82ac0))
+
 ## [1.4.0](https://github.com/AmbossTech/sdk/compare/payments-v1.3.0...payments-v1.4.0) (2026-11-22)
 
 
