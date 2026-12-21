@@ -401,6 +401,8 @@ export type CreateWebhookEndpointInput = {
   environment_id: Scalars['String']['input'];
   event_filters?: InputMaybe<Array<Scalars['String']['input']>>;
   url: Scalars['String']['input'];
+  /** Wallets this endpoint receives events for. Empty means every wallet in the environment. */
+  wallet_ids?: InputMaybe<Array<Scalars['String']['input']>>;
 };
 
 export type CreateWebhookEndpointResult = {
@@ -451,6 +453,7 @@ export type DeployedNode = {
   funds_available_at: Scalars['String']['output'];
   id: Scalars['String']['output'];
   is_automated: Scalars['Boolean']['output'];
+  is_paid: Scalars['Boolean']['output'];
   network: DeployedNodeNetwork;
   node_type: ManagedNodeType;
   partners: PartnerNodeList;
@@ -536,6 +539,11 @@ export type DisableTaprootAssetsInput = {
 
 export type DisableTaprootAssetsResult = {
   success: Scalars['Boolean']['output'];
+};
+
+export type EarnPricing = {
+  capacity_yearly_percent: Scalars['Float']['output'];
+  monthly_hosting_fee_usd: Scalars['Float']['output'];
 };
 
 export type EnableTaprootAssetsInput = {
@@ -996,6 +1004,7 @@ export type NodeMutations = {
   deploy: DeployManagedNode;
   invoices: NodeInvoice;
   partners: NodePartners;
+  start_earn: StartEarn;
   withdrawal: NodeWithdrawal;
 };
 
@@ -1025,6 +1034,12 @@ export type NodeMutationsDeactivateArgs = {
 export type NodeMutationsDeployArgs = {
   network?: InputMaybe<DeployedNodeNetwork>;
   type?: Scalars['String']['input'];
+};
+
+
+export type NodeMutationsStart_EarnArgs = {
+  cancel_url: Scalars['String']['input'];
+  success_url: Scalars['String']['input'];
 };
 
 export type NodePartners = {
@@ -1191,6 +1206,8 @@ export type PaymentLiveSetup = {
 };
 
 export type PaymentMutations = {
+  /** Applies an offer code to the team's Payments pricing. Only before subscribing; an existing negotiated price is kept. */
+  apply_offer_code: Scalars['Boolean']['output'];
   checkout_style: CheckoutStyleMutations;
   destination: DestinationMutations;
   environment: EnvironmentMutations;
@@ -1200,6 +1217,11 @@ export type PaymentMutations = {
   transaction: TransactionMutations;
   wallet: WalletMutations;
   webhook_endpoint: WebhookEndpointMutations;
+};
+
+
+export type PaymentMutationsApply_Offer_CodeArgs = {
+  code: Scalars['String']['input'];
 };
 
 export type PaymentQueries = {
@@ -1273,7 +1295,13 @@ export type PaymentsOnboarding = {
 };
 
 export type PaymentsPricing = {
+  /** The offer code behind the team's pricing, if one set it. */
+  offer_code?: Maybe<Scalars['String']['output']>;
   platform_fee_usd_cents: Scalars['Float']['output'];
+  /** Platform fee without any custom pricing. */
+  standard_platform_fee_usd_cents: Scalars['Float']['output'];
+  /** Volume fee without any custom pricing. */
+  standard_volume_fee_bps: Scalars['Float']['output'];
   volume_fee_bps: Scalars['Float']['output'];
 };
 
@@ -1652,6 +1680,8 @@ export type SimpleWebhookEndpoint = {
   event_filters: Array<Scalars['String']['output']>;
   id: Scalars['String']['output'];
   url: Scalars['String']['output'];
+  /** Wallets this endpoint receives events for. Empty means every wallet in the environment. */
+  wallet_ids: Array<Scalars['String']['output']>;
 };
 
 /** Trimmed webhook event representation returned in list views. Contains identity and routing fields only (event_type, wallet_id, transaction_id). See WebhookEvent for the full type, which additionally includes idempotency_key, payload, environment_id, and deliveries. */
@@ -1672,6 +1702,10 @@ export type SocketEndpoints = {
 export type SortDirection =
   | 'ASC'
   | 'DESC';
+
+export type StartEarn = {
+  checkout_url?: Maybe<Scalars['String']['output']>;
+};
 
 export type Stats = {
   deposits: DepositStats;
@@ -1765,13 +1799,24 @@ export type SubmitPaymentsOnboardingInput = {
 export type SubmitTeamKybInput = {
   /** Country of operation (business) or residence (individual), ISO 3166-1 alpha-2 */
   country: Scalars['String']['input'];
+  /** YYYY-MM-DD. Required. Stored encrypted. */
+  date_of_birth?: InputMaybe<Scalars['String']['input']>;
   entity_type: KybEntityType;
-  legal_name: Scalars['String']['input'];
+  /** Name of the person submitting. Saved on the account. */
+  first_name?: InputMaybe<Scalars['String']['input']>;
+  /** Name of the person submitting. Saved on the account. */
+  last_name?: InputMaybe<Scalars['String']['input']>;
+  /** Business legal name. Individuals send first_name and last_name instead. */
+  legal_name?: InputMaybe<Scalars['String']['input']>;
+  /** US state name. Required when the country is US. Stored encrypted. */
+  us_state?: InputMaybe<Scalars['String']['input']>;
   /** Required for businesses */
   website?: InputMaybe<Scalars['String']['input']>;
 };
 
 export type SubscriptionQueries = {
+  earn_pricing: EarnPricing;
+  earn_server_paid: Scalars['Boolean']['output'];
   id: Scalars['String']['output'];
   quote: SubscriptionQuote;
 };
@@ -2080,6 +2125,8 @@ export type UpdateWebhookEndpointInput = {
   event_filters?: InputMaybe<Array<Scalars['String']['input']>>;
   id: Scalars['String']['input'];
   url?: InputMaybe<Scalars['String']['input']>;
+  /** Replaces the wallets this endpoint receives events for. Omit to keep them; pass [] for every wallet in the environment. */
+  wallet_ids?: InputMaybe<Array<Scalars['String']['input']>>;
 };
 
 export type User = {
@@ -2229,6 +2276,8 @@ export type WebhookEndpoint = {
   id: Scalars['String']['output'];
   updated_at: Scalars['String']['output'];
   url: Scalars['String']['output'];
+  /** Wallets this endpoint receives events for. Empty means every wallet in the environment. */
+  wallet_ids: Array<Scalars['String']['output']>;
 };
 
 export type WebhookEndpointMutations = {
