@@ -397,6 +397,20 @@ input CreateSwapSendInput {
   wallet_id: String!
 }
 
+input CreateWalletApiKeyInput {
+  """ISO date string. If omitted, the key never expires."""
+  expires_at: String
+  name: String!
+
+  """
+  At most the calling key has. API_KEYS and WALLET_CREDENTIALS cannot be granted.
+  """
+  permissions: [ServiceApiKeyPermissionInput!]!
+
+  """The wallet the key is limited to, in the calling key's environment."""
+  wallet_id: String!
+}
+
 input CreateWebhookEndpointInput {
   environment_id: String!
   event_filters: [String!]
@@ -1016,6 +1030,12 @@ type PartnerNodeList {
   list: [PartnerNode!]!
 }
 
+type PaymentApiKeyMutations {
+  create(input: CreateWalletApiKeyInput!): CreateServiceApiKeyResult!
+  id: String!
+  revoke(id: String!): ServiceApiKey!
+}
+
 type PaymentDestination {
   created_at: String!
   currency: PaymentDestinationCurrency
@@ -1081,6 +1101,11 @@ type PaymentLiveSetup {
 }
 
 type PaymentMutations {
+  """
+  Create and revoke wallet-scoped API keys from an environment-scoped key with API_KEYS write access. Not available with a dashboard session.
+  """
+  api_key: PaymentApiKeyMutations!
+
   """
   Applies an offer code to the team's Payments pricing. Only before subscribing; an existing negotiated price is kept.
   """
@@ -1457,6 +1482,7 @@ enum ServiceApiKeyPermissionLevel {
 }
 
 enum ServiceApiKeyPermissionResource {
+  API_KEYS
   ENVIRONMENTS
   PAYMENTS
   WALLETS

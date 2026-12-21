@@ -397,6 +397,16 @@ export type CreateSwapSendInput = {
   wallet_id: Scalars['String']['input'];
 };
 
+export type CreateWalletApiKeyInput = {
+  /** ISO date string. If omitted, the key never expires. */
+  expires_at?: InputMaybe<Scalars['String']['input']>;
+  name: Scalars['String']['input'];
+  /** At most the calling key has. API_KEYS and WALLET_CREDENTIALS cannot be granted. */
+  permissions: Array<ServiceApiKeyPermissionInput>;
+  /** The wallet the key is limited to, in the calling key's environment. */
+  wallet_id: Scalars['String']['input'];
+};
+
 export type CreateWebhookEndpointInput = {
   environment_id: Scalars['String']['input'];
   event_filters?: InputMaybe<Array<Scalars['String']['input']>>;
@@ -1146,6 +1156,22 @@ export type PartnerNodeList = {
   list: Array<PartnerNode>;
 };
 
+export type PaymentApiKeyMutations = {
+  create: CreateServiceApiKeyResult;
+  id: Scalars['String']['output'];
+  revoke: ServiceApiKey;
+};
+
+
+export type PaymentApiKeyMutationsCreateArgs = {
+  input: CreateWalletApiKeyInput;
+};
+
+
+export type PaymentApiKeyMutationsRevokeArgs = {
+  id: Scalars['String']['input'];
+};
+
 export type PaymentDestination = {
   created_at: Scalars['String']['output'];
   currency?: Maybe<PaymentDestinationCurrency>;
@@ -1206,6 +1232,8 @@ export type PaymentLiveSetup = {
 };
 
 export type PaymentMutations = {
+  /** Create and revoke wallet-scoped API keys from an environment-scoped key with API_KEYS write access. Not available with a dashboard session. */
+  api_key: PaymentApiKeyMutations;
   /** Applies an offer code to the team's Payments pricing. Only before subscribing; an existing negotiated price is kept. */
   apply_offer_code: Scalars['Boolean']['output'];
   checkout_style: CheckoutStyleMutations;
@@ -1604,6 +1632,7 @@ export type ServiceApiKeyPermissionLevel =
   | 'WRITE';
 
 export type ServiceApiKeyPermissionResource =
+  | 'API_KEYS'
   | 'ENVIRONMENTS'
   | 'PAYMENTS'
   | 'WALLETS'
