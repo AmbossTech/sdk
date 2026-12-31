@@ -416,6 +416,16 @@ export type CreateSwapSendInput = {
   wallet_id: Scalars['String']['input'];
 };
 
+export type CreateWalletApiKeyInput = {
+  /** ISO date string. If omitted, the key never expires. */
+  expires_at?: InputMaybe<Scalars['String']['input']>;
+  name: Scalars['String']['input'];
+  /** At most the calling key has. API_KEYS and WALLET_CREDENTIALS cannot be granted. */
+  permissions: Array<ServiceApiKeyPermissionInput>;
+  /** The wallet the key is limited to, in the calling key's environment. */
+  wallet_id: Scalars['String']['input'];
+};
+
 export type CreateWebhookEndpointInput = {
   environment_id: Scalars['String']['input'];
   event_filters?: InputMaybe<Array<Scalars['String']['input']>>;
@@ -1167,6 +1177,22 @@ export type PartnerNodeList = {
   list: Array<PartnerNode>;
 };
 
+export type PaymentApiKeyMutations = {
+  create: CreateServiceApiKeyResult;
+  id: Scalars['String']['output'];
+  revoke: ServiceApiKey;
+};
+
+
+export type PaymentApiKeyMutationsCreateArgs = {
+  input: CreateWalletApiKeyInput;
+};
+
+
+export type PaymentApiKeyMutationsRevokeArgs = {
+  id: Scalars['String']['input'];
+};
+
 export type PaymentDestination = {
   created_at: Scalars['String']['output'];
   currency?: Maybe<PaymentDestinationCurrency>;
@@ -1227,6 +1253,8 @@ export type PaymentLiveSetup = {
 };
 
 export type PaymentMutations = {
+  /** Create and revoke wallet-scoped API keys from an environment-scoped key with API_KEYS write access. Not available with a dashboard session. */
+  api_key: PaymentApiKeyMutations;
   /** Applies an offer code to the team's Payments pricing. Only before subscribing; an existing negotiated price is kept. */
   apply_offer_code: Scalars['Boolean']['output'];
   checkout_style: CheckoutStyleMutations;
@@ -1648,6 +1676,7 @@ export type ServiceApiKeyPermissionLevel =
   | 'WRITE';
 
 export type ServiceApiKeyPermissionResource =
+  | 'API_KEYS'
   | 'ENVIRONMENTS'
   | 'PAYMENTS'
   | 'WALLETS'
@@ -1669,13 +1698,13 @@ export type SetAutomatedAssetInput = {
   node_id: Scalars['String']['input'];
 };
 
-/** Trimmed node representation returned in list views and as a nested reference. Contains only public identity fields (pubkey, alias, sockets). See DeployedNode for the full type, which includes state, credentials, and configuration. */
 export type SettleHoldReceiveInput = {
   /** The preimage of the payment hash, as 64 hex characters */
   preimage: Scalars['String']['input'];
   transaction_id: Scalars['String']['input'];
 };
 
+/** Trimmed node representation returned in list views and as a nested reference. Contains only public identity fields (pubkey, alias, sockets). See DeployedNode for the full type, which includes state, credentials, and configuration. */
 export type SimpleNode = {
   alias?: Maybe<Scalars['String']['output']>;
   id: Scalars['String']['output'];
@@ -1836,6 +1865,7 @@ export type SubmitPaymentsKybInput = {
   /** Null when there is no regulated activity */
   regulated_sector?: InputMaybe<KybRegulatedSector>;
   use_case: KybUseCase;
+  website?: InputMaybe<Scalars['String']['input']>;
 };
 
 export type SubmitPaymentsOnboardingInput = {
@@ -2203,6 +2233,7 @@ export type User = {
   /** @deprecated Use has_lp_access instead */
   has_access: Scalars['Boolean']['output'];
   has_lp_access: Scalars['Boolean']['output'];
+  has_verified_email: Scalars['Boolean']['output'];
   id: Scalars['String']['output'];
   is_master: Scalars['Boolean']['output'];
   is_team: Scalars['Boolean']['output'];
