@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.0](https://github.com/AmbossTech/sdk/compare/payments-v1.5.0...payments-v1.6.0) (2026-12-31)
+
+
+### Features
+
+* **payments:** hold receives and cltvLimit on send ([941ae68](https://github.com/AmbossTech/sdk/commit/941ae684a1e12e62d46a95512716696494a5b897))
+
 ## [1.5.0](https://github.com/AmbossTech/sdk/compare/payments-v1.4.0...payments-v1.5.0) (2026-12-21)
 
 

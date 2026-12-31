@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/AmbossTech/sdk/compare/core-v0.7.0...core-v0.8.0) (2026-12-31)
+
+
+### Features
+
+* **payments:** hold receives and cltvLimit on send ([941ae68](https://github.com/AmbossTech/sdk/commit/941ae684a1e12e62d46a95512716696494a5b897))
+
 ## [0.7.0](https://github.com/AmbossTech/sdk/compare/core-v0.6.0...core-v0.7.0) (2026-12-21)
 
 
