@@ -8,6 +8,7 @@ export interface SendLndPaymentBody {
   fee_limit_sat: string;
   timeout_seconds: number;
   allow_self_payment?: boolean;
+  cltv_limit?: number;
 }
 
 /** Streamed update from `POST /v2/router/send` (LND). */
@@ -39,6 +40,7 @@ export interface SendAssetPaymentBody {
     fee_limit_sat: string;
     timeout_seconds: number;
     allow_self_payment?: boolean;
+    cltv_limit?: number;
   };
   /**
    * Asset group key — identifies which asset to spend on the asset channel.

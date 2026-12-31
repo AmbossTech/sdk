@@ -6,6 +6,15 @@ fragment PaymentsCheckoutFields on PaymentsCheckout {
   style_id
 }
 
+fragment PaymentsHoldFields on PaymentsHold {
+  state
+  amount_msat
+  min_final_cltv_delta
+  held_at
+  htlc_expiry_height
+  held_at_block_height
+}
+
 fragment PaymentsTransactionFields on PaymentsTransaction {
   id
   wallet_id
@@ -26,6 +35,9 @@ fragment PaymentsTransactionFields on PaymentsTransaction {
     precision
   }
   fee
+  hold {
+    ...PaymentsHoldFields
+  }
   payment_hash
   payment_request
   description
@@ -56,6 +68,9 @@ fragment SimplePaymentsTransactionFields on SimplePaymentsTransaction {
     precision
   }
   fee
+  hold {
+    ...PaymentsHoldFields
+  }
   description
   settled_at
   created_at
@@ -100,6 +115,36 @@ mutation CreateReceiveTransaction($input: CreateReceiveTransactionInput!) {
   payment {
     transaction {
       create_receive(input: $input) {
+        ...PaymentsTransactionFields
+      }
+    }
+  }
+}
+
+mutation CreateHoldReceive($input: CreateHoldReceiveInput!) {
+  payment {
+    transaction {
+      create_hold_receive(input: $input) {
+        ...PaymentsTransactionFields
+      }
+    }
+  }
+}
+
+mutation SettleHoldReceive($input: SettleHoldReceiveInput!) {
+  payment {
+    transaction {
+      settle_hold_receive(input: $input) {
+        ...PaymentsTransactionFields
+      }
+    }
+  }
+}
+
+mutation CancelHoldReceive($input: CancelHoldReceiveInput!) {
+  payment {
+    transaction {
+      cancel_hold_receive(input: $input) {
         ...PaymentsTransactionFields
       }
     }

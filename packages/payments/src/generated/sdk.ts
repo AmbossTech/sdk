@@ -165,6 +165,10 @@ export type BitcoinAssetValue = {
   usd_value: Scalars['String']['output'];
 };
 
+export type CancelHoldReceiveInput = {
+  transaction_id: Scalars['String']['input'];
+};
+
 export type CapitalChart = {
   /** Periods without a balance snapshot are left out */
   chart: Array<CapitalPeriod>;
@@ -265,6 +269,21 @@ export type CreateCheckoutStyleInput = {
   brand_color?: InputMaybe<Scalars['String']['input']>;
   display_name?: InputMaybe<Scalars['String']['input']>;
   name: Scalars['String']['input'];
+};
+
+export type CreateHoldReceiveInput = {
+  /** Invoice amount in millisatoshis */
+  amount_msat: Scalars['String']['input'];
+  description?: InputMaybe<Scalars['String']['input']>;
+  /** Seconds until the invoice expires. Defaults to 600, at most 86400. */
+  expires_in_seconds?: InputMaybe<Scalars['Int']['input']>;
+  idempotency_key?: InputMaybe<Scalars['String']['input']>;
+  metadata?: InputMaybe<Scalars['String']['input']>;
+  /** Blocks the final HTLC must have left before it expires. Defaults to 80. */
+  min_final_cltv_delta?: InputMaybe<Scalars['Int']['input']>;
+  /** SHA-256 of a preimage only the caller knows, as 64 hex characters. The invoice is created with this payment hash. */
+  payment_hash: Scalars['String']['input'];
+  wallet_id: Scalars['String']['input'];
 };
 
 export type CreateInvoiceInput = {
@@ -394,6 +413,16 @@ export type CreateSwapSendInput = {
   /** Recipient address on the destination chain. */
   recipient_address: Scalars['String']['input'];
   /** The live wallet that pays: BTC, or a Taproot Asset wallet through an RFQ sell */
+  wallet_id: Scalars['String']['input'];
+};
+
+export type CreateWalletApiKeyInput = {
+  /** ISO date string. If omitted, the key never expires. */
+  expires_at?: InputMaybe<Scalars['String']['input']>;
+  name: Scalars['String']['input'];
+  /** At most the calling key has. API_KEYS and WALLET_CREDENTIALS cannot be granted. */
+  permissions: Array<ServiceApiKeyPermissionInput>;
+  /** The wallet the key is limited to, in the calling key's environment. */
   wallet_id: Scalars['String']['input'];
 };
 
@@ -659,6 +688,8 @@ export type FindManyWebhookEvents = {
 };
 
 export type FindOneTransactionLightningInput = {
+  /** A receive and a send can share a payment hash. Without a direction the newest of them is returned. */
+  direction?: InputMaybe<PaymentsTransactionDirection>;
   payment_hash?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -1146,6 +1177,22 @@ export type PartnerNodeList = {
   list: Array<PartnerNode>;
 };
 
+export type PaymentApiKeyMutations = {
+  create: CreateServiceApiKeyResult;
+  id: Scalars['String']['output'];
+  revoke: ServiceApiKey;
+};
+
+
+export type PaymentApiKeyMutationsCreateArgs = {
+  input: CreateWalletApiKeyInput;
+};
+
+
+export type PaymentApiKeyMutationsRevokeArgs = {
+  id: Scalars['String']['input'];
+};
+
 export type PaymentDestination = {
   created_at: Scalars['String']['output'];
   currency?: Maybe<PaymentDestinationCurrency>;
@@ -1206,6 +1253,8 @@ export type PaymentLiveSetup = {
 };
 
 export type PaymentMutations = {
+  /** Create and revoke wallet-scoped API keys from an environment-scoped key with API_KEYS write access. Not available with a dashboard session. */
+  api_key: PaymentApiKeyMutations;
   /** Applies an offer code to the team's Payments pricing. Only before subscribing; an existing negotiated price is kept. */
   apply_offer_code: Scalars['Boolean']['output'];
   checkout_style: CheckoutStyleMutations;
@@ -1275,6 +1324,28 @@ export type PaymentsEnvironmentType =
   | 'LIVE'
   | 'SANDBOX';
 
+/** Set on a receive whose invoice was created with the caller's payment hash. The node holds the incoming payment until it is settled with the preimage or canceled. */
+export type PaymentsHold = {
+  /** Invoice amount in millisatoshis */
+  amount_msat: Scalars['String']['output'];
+  /** When the node started holding the payment */
+  held_at?: Maybe<Scalars['String']['output']>;
+  /** Block height when the node started holding the payment */
+  held_at_block_height?: Maybe<Scalars['Int']['output']>;
+  /** Earliest CLTV expiry height among the held HTLCs. The node cancels the payment shortly before it. */
+  htlc_expiry_height?: Maybe<Scalars['Int']['output']>;
+  min_final_cltv_delta: Scalars['Int']['output'];
+  state: PaymentsHoldState;
+};
+
+/** Where a hold receive is, read from the transaction status. */
+export type PaymentsHoldState =
+  | 'AWAITING_PAYMENT'
+  | 'CANCELED'
+  | 'EXPIRED'
+  | 'HELD'
+  | 'SETTLED';
+
 export type PaymentsKyb = {
   avg_ticket_size: KybTicketSize;
   description: Scalars['String']['output'];
@@ -1318,6 +1389,7 @@ export type PaymentsTransaction = {
   exchange_rate?: Maybe<Scalars['String']['output']>;
   expires_at?: Maybe<Scalars['String']['output']>;
   fee?: Maybe<Scalars['String']['output']>;
+  hold?: Maybe<PaymentsHold>;
   id: Scalars['String']['output'];
   idempotency_key: Scalars['String']['output'];
   /** True for a FAILED send whose payment_request has not expired yet, so the same invoice can be paid again. */
@@ -1604,6 +1676,7 @@ export type ServiceApiKeyPermissionLevel =
   | 'WRITE';
 
 export type ServiceApiKeyPermissionResource =
+  | 'API_KEYS'
   | 'ENVIRONMENTS'
   | 'PAYMENTS'
   | 'WALLETS'
@@ -1623,6 +1696,12 @@ export type SetAutomatedAssetInput = {
   asset_id: Scalars['String']['input'];
   enabled: Scalars['Boolean']['input'];
   node_id: Scalars['String']['input'];
+};
+
+export type SettleHoldReceiveInput = {
+  /** The preimage of the payment hash, as 64 hex characters */
+  preimage: Scalars['String']['input'];
+  transaction_id: Scalars['String']['input'];
 };
 
 /** Trimmed node representation returned in list views and as a nested reference. Contains only public identity fields (pubkey, alias, sockets). See DeployedNode for the full type, which includes state, credentials, and configuration. */
@@ -1652,6 +1731,7 @@ export type SimplePaymentsTransaction = {
   description?: Maybe<Scalars['String']['output']>;
   direction: PaymentsTransactionDirection;
   fee?: Maybe<Scalars['String']['output']>;
+  hold?: Maybe<PaymentsHold>;
   id: Scalars['String']['output'];
   /** True for a FAILED send whose payment_request has not expired yet, so the same invoice can be paid again. */
   is_retryable: Scalars['Boolean']['output'];
@@ -1785,6 +1865,7 @@ export type SubmitPaymentsKybInput = {
   /** Null when there is no regulated activity */
   regulated_sector?: InputMaybe<KybRegulatedSector>;
   use_case: KybUseCase;
+  website?: InputMaybe<Scalars['String']['input']>;
 };
 
 export type SubmitPaymentsOnboardingInput = {
@@ -2037,11 +2118,24 @@ export type TransactionMetadata = {
 };
 
 export type TransactionMutations = {
+  cancel_hold_receive: PaymentsTransaction;
+  create_hold_receive: PaymentsTransaction;
   create_loop_in_swap: LoopInSwap;
   create_receive: PaymentsTransaction;
   create_send: PaymentsTransaction;
   create_swap_send: SwapSend;
   id: Scalars['String']['output'];
+  settle_hold_receive: PaymentsTransaction;
+};
+
+
+export type TransactionMutationsCancel_Hold_ReceiveArgs = {
+  input: CancelHoldReceiveInput;
+};
+
+
+export type TransactionMutationsCreate_Hold_ReceiveArgs = {
+  input: CreateHoldReceiveInput;
 };
 
 
@@ -2062,6 +2156,11 @@ export type TransactionMutationsCreate_SendArgs = {
 
 export type TransactionMutationsCreate_Swap_SendArgs = {
   input: CreateSwapSendInput;
+};
+
+
+export type TransactionMutationsSettle_Hold_ReceiveArgs = {
+  input: SettleHoldReceiveInput;
 };
 
 export type TransactionQueries = {
@@ -2134,6 +2233,7 @@ export type User = {
   /** @deprecated Use has_lp_access instead */
   has_access: Scalars['Boolean']['output'];
   has_lp_access: Scalars['Boolean']['output'];
+  has_verified_email: Scalars['Boolean']['output'];
   id: Scalars['String']['output'];
   is_master: Scalars['Boolean']['output'];
   is_team: Scalars['Boolean']['output'];
@@ -2394,39 +2494,62 @@ export type CreateSwapMutation = { public: { create_swap: { source_chain: string
 
 export type PaymentsCheckoutFieldsFragment = { id: string, url?: string | null, success_url?: string | null, return_url?: string | null, style_id?: string | null };
 
-export type PaymentsTransactionFieldsFragment = { id: string, wallet_id: string, node_id?: string | null, idempotency_key: string, direction: PaymentsTransactionDirection, status: PaymentsTransactionStatus, amount_sats?: string | null, fee?: string | null, payment_hash?: string | null, payment_request?: string | null, description?: string | null, error?: string | null, expires_at?: string | null, settled_at?: string | null, created_at: string, updated_at: string, amount: { id: string, display_amount: string, full_amount: string }, asset: { id: string, symbol: string, type: BitcoinAssetType, precision: number }, checkout?: { id: string, url?: string | null, success_url?: string | null, return_url?: string | null, style_id?: string | null } | null };
+export type PaymentsHoldFieldsFragment = { state: PaymentsHoldState, amount_msat: string, min_final_cltv_delta: number, held_at?: string | null, htlc_expiry_height?: number | null, held_at_block_height?: number | null };
 
-export type SimplePaymentsTransactionFieldsFragment = { id: string, wallet_id: string, direction: PaymentsTransactionDirection, status: PaymentsTransactionStatus, fee?: string | null, description?: string | null, settled_at?: string | null, created_at: string, updated_at: string, amount: { id: string, display_amount: string, full_amount: string }, asset: { id: string, symbol: string, type: BitcoinAssetType, precision: number }, checkout?: { id: string, url?: string | null, success_url?: string | null, return_url?: string | null, style_id?: string | null } | null };
+export type PaymentsTransactionFieldsFragment = { id: string, wallet_id: string, node_id?: string | null, idempotency_key: string, direction: PaymentsTransactionDirection, status: PaymentsTransactionStatus, amount_sats?: string | null, fee?: string | null, payment_hash?: string | null, payment_request?: string | null, description?: string | null, error?: string | null, expires_at?: string | null, settled_at?: string | null, created_at: string, updated_at: string, amount: { id: string, display_amount: string, full_amount: string }, asset: { id: string, symbol: string, type: BitcoinAssetType, precision: number }, hold?: { state: PaymentsHoldState, amount_msat: string, min_final_cltv_delta: number, held_at?: string | null, htlc_expiry_height?: number | null, held_at_block_height?: number | null } | null, checkout?: { id: string, url?: string | null, success_url?: string | null, return_url?: string | null, style_id?: string | null } | null };
 
-export type FindManyTransactionsFieldsFragment = { total_count: number, list: Array<{ id: string, wallet_id: string, direction: PaymentsTransactionDirection, status: PaymentsTransactionStatus, fee?: string | null, description?: string | null, settled_at?: string | null, created_at: string, updated_at: string, amount: { id: string, display_amount: string, full_amount: string }, asset: { id: string, symbol: string, type: BitcoinAssetType, precision: number }, checkout?: { id: string, url?: string | null, success_url?: string | null, return_url?: string | null, style_id?: string | null } | null }>, pagination: { limit: number, offset: number } };
+export type SimplePaymentsTransactionFieldsFragment = { id: string, wallet_id: string, direction: PaymentsTransactionDirection, status: PaymentsTransactionStatus, fee?: string | null, description?: string | null, settled_at?: string | null, created_at: string, updated_at: string, amount: { id: string, display_amount: string, full_amount: string }, asset: { id: string, symbol: string, type: BitcoinAssetType, precision: number }, hold?: { state: PaymentsHoldState, amount_msat: string, min_final_cltv_delta: number, held_at?: string | null, htlc_expiry_height?: number | null, held_at_block_height?: number | null } | null, checkout?: { id: string, url?: string | null, success_url?: string | null, return_url?: string | null, style_id?: string | null } | null };
+
+export type FindManyTransactionsFieldsFragment = { total_count: number, list: Array<{ id: string, wallet_id: string, direction: PaymentsTransactionDirection, status: PaymentsTransactionStatus, fee?: string | null, description?: string | null, settled_at?: string | null, created_at: string, updated_at: string, amount: { id: string, display_amount: string, full_amount: string }, asset: { id: string, symbol: string, type: BitcoinAssetType, precision: number }, hold?: { state: PaymentsHoldState, amount_msat: string, min_final_cltv_delta: number, held_at?: string | null, htlc_expiry_height?: number | null, held_at_block_height?: number | null } | null, checkout?: { id: string, url?: string | null, success_url?: string | null, return_url?: string | null, style_id?: string | null } | null }>, pagination: { limit: number, offset: number } };
 
 export type GetTransactionQueryVariables = Exact<{
   id: Scalars['String']['input'];
 }>;
 
 
-export type GetTransactionQuery = { payment: { transaction: { find_one: { id: string, wallet_id: string, node_id?: string | null, idempotency_key: string, direction: PaymentsTransactionDirection, status: PaymentsTransactionStatus, amount_sats?: string | null, fee?: string | null, payment_hash?: string | null, payment_request?: string | null, description?: string | null, error?: string | null, expires_at?: string | null, settled_at?: string | null, created_at: string, updated_at: string, amount: { id: string, display_amount: string, full_amount: string }, asset: { id: string, symbol: string, type: BitcoinAssetType, precision: number }, checkout?: { id: string, url?: string | null, success_url?: string | null, return_url?: string | null, style_id?: string | null } | null } } } };
+export type GetTransactionQuery = { payment: { transaction: { find_one: { id: string, wallet_id: string, node_id?: string | null, idempotency_key: string, direction: PaymentsTransactionDirection, status: PaymentsTransactionStatus, amount_sats?: string | null, fee?: string | null, payment_hash?: string | null, payment_request?: string | null, description?: string | null, error?: string | null, expires_at?: string | null, settled_at?: string | null, created_at: string, updated_at: string, amount: { id: string, display_amount: string, full_amount: string }, asset: { id: string, symbol: string, type: BitcoinAssetType, precision: number }, hold?: { state: PaymentsHoldState, amount_msat: string, min_final_cltv_delta: number, held_at?: string | null, htlc_expiry_height?: number | null, held_at_block_height?: number | null } | null, checkout?: { id: string, url?: string | null, success_url?: string | null, return_url?: string | null, style_id?: string | null } | null } } } };
 
 export type ListTransactionsQueryVariables = Exact<{
   input: ListTransactionsInput;
 }>;
 
 
-export type ListTransactionsQuery = { payment: { transaction: { find_many: { total_count: number, list: Array<{ id: string, wallet_id: string, direction: PaymentsTransactionDirection, status: PaymentsTransactionStatus, fee?: string | null, description?: string | null, settled_at?: string | null, created_at: string, updated_at: string, amount: { id: string, display_amount: string, full_amount: string }, asset: { id: string, symbol: string, type: BitcoinAssetType, precision: number }, checkout?: { id: string, url?: string | null, success_url?: string | null, return_url?: string | null, style_id?: string | null } | null }>, pagination: { limit: number, offset: number } } } } };
+export type ListTransactionsQuery = { payment: { transaction: { find_many: { total_count: number, list: Array<{ id: string, wallet_id: string, direction: PaymentsTransactionDirection, status: PaymentsTransactionStatus, fee?: string | null, description?: string | null, settled_at?: string | null, created_at: string, updated_at: string, amount: { id: string, display_amount: string, full_amount: string }, asset: { id: string, symbol: string, type: BitcoinAssetType, precision: number }, hold?: { state: PaymentsHoldState, amount_msat: string, min_final_cltv_delta: number, held_at?: string | null, htlc_expiry_height?: number | null, held_at_block_height?: number | null } | null, checkout?: { id: string, url?: string | null, success_url?: string | null, return_url?: string | null, style_id?: string | null } | null }>, pagination: { limit: number, offset: number } } } } };
 
 export type CreateReceiveTransactionMutationVariables = Exact<{
   input: CreateReceiveTransactionInput;
 }>;
 
 
-export type CreateReceiveTransactionMutation = { payment: { transaction: { create_receive: { id: string, wallet_id: string, node_id?: string | null, idempotency_key: string, direction: PaymentsTransactionDirection, status: PaymentsTransactionStatus, amount_sats?: string | null, fee?: string | null, payment_hash?: string | null, payment_request?: string | null, description?: string | null, error?: string | null, expires_at?: string | null, settled_at?: string | null, created_at: string, updated_at: string, amount: { id: string, display_amount: string, full_amount: string }, asset: { id: string, symbol: string, type: BitcoinAssetType, precision: number }, checkout?: { id: string, url?: string | null, success_url?: string | null, return_url?: string | null, style_id?: string | null } | null } } } };
+export type CreateReceiveTransactionMutation = { payment: { transaction: { create_receive: { id: string, wallet_id: string, node_id?: string | null, idempotency_key: string, direction: PaymentsTransactionDirection, status: PaymentsTransactionStatus, amount_sats?: string | null, fee?: string | null, payment_hash?: string | null, payment_request?: string | null, description?: string | null, error?: string | null, expires_at?: string | null, settled_at?: string | null, created_at: string, updated_at: string, amount: { id: string, display_amount: string, full_amount: string }, asset: { id: string, symbol: string, type: BitcoinAssetType, precision: number }, hold?: { state: PaymentsHoldState, amount_msat: string, min_final_cltv_delta: number, held_at?: string | null, htlc_expiry_height?: number | null, held_at_block_height?: number | null } | null, checkout?: { id: string, url?: string | null, success_url?: string | null, return_url?: string | null, style_id?: string | null } | null } } } };
+
+export type CreateHoldReceiveMutationVariables = Exact<{
+  input: CreateHoldReceiveInput;
+}>;
+
+
+export type CreateHoldReceiveMutation = { payment: { transaction: { create_hold_receive: { id: string, wallet_id: string, node_id?: string | null, idempotency_key: string, direction: PaymentsTransactionDirection, status: PaymentsTransactionStatus, amount_sats?: string | null, fee?: string | null, payment_hash?: string | null, payment_request?: string | null, description?: string | null, error?: string | null, expires_at?: string | null, settled_at?: string | null, created_at: string, updated_at: string, amount: { id: string, display_amount: string, full_amount: string }, asset: { id: string, symbol: string, type: BitcoinAssetType, precision: number }, hold?: { state: PaymentsHoldState, amount_msat: string, min_final_cltv_delta: number, held_at?: string | null, htlc_expiry_height?: number | null, held_at_block_height?: number | null } | null, checkout?: { id: string, url?: string | null, success_url?: string | null, return_url?: string | null, style_id?: string | null } | null } } } };
+
+export type SettleHoldReceiveMutationVariables = Exact<{
+  input: SettleHoldReceiveInput;
+}>;
+
+
+export type SettleHoldReceiveMutation = { payment: { transaction: { settle_hold_receive: { id: string, wallet_id: string, node_id?: string | null, idempotency_key: string, direction: PaymentsTransactionDirection, status: PaymentsTransactionStatus, amount_sats?: string | null, fee?: string | null, payment_hash?: string | null, payment_request?: string | null, description?: string | null, error?: string | null, expires_at?: string | null, settled_at?: string | null, created_at: string, updated_at: string, amount: { id: string, display_amount: string, full_amount: string }, asset: { id: string, symbol: string, type: BitcoinAssetType, precision: number }, hold?: { state: PaymentsHoldState, amount_msat: string, min_final_cltv_delta: number, held_at?: string | null, htlc_expiry_height?: number | null, held_at_block_height?: number | null } | null, checkout?: { id: string, url?: string | null, success_url?: string | null, return_url?: string | null, style_id?: string | null } | null } } } };
+
+export type CancelHoldReceiveMutationVariables = Exact<{
+  input: CancelHoldReceiveInput;
+}>;
+
+
+export type CancelHoldReceiveMutation = { payment: { transaction: { cancel_hold_receive: { id: string, wallet_id: string, node_id?: string | null, idempotency_key: string, direction: PaymentsTransactionDirection, status: PaymentsTransactionStatus, amount_sats?: string | null, fee?: string | null, payment_hash?: string | null, payment_request?: string | null, description?: string | null, error?: string | null, expires_at?: string | null, settled_at?: string | null, created_at: string, updated_at: string, amount: { id: string, display_amount: string, full_amount: string }, asset: { id: string, symbol: string, type: BitcoinAssetType, precision: number }, hold?: { state: PaymentsHoldState, amount_msat: string, min_final_cltv_delta: number, held_at?: string | null, htlc_expiry_height?: number | null, held_at_block_height?: number | null } | null, checkout?: { id: string, url?: string | null, success_url?: string | null, return_url?: string | null, style_id?: string | null } | null } } } };
 
 export type CreateSendTransactionMutationVariables = Exact<{
   input: CreateSendTransactionInput;
 }>;
 
 
-export type CreateSendTransactionMutation = { payment: { transaction: { create_send: { id: string, wallet_id: string, node_id?: string | null, idempotency_key: string, direction: PaymentsTransactionDirection, status: PaymentsTransactionStatus, amount_sats?: string | null, fee?: string | null, payment_hash?: string | null, payment_request?: string | null, description?: string | null, error?: string | null, expires_at?: string | null, settled_at?: string | null, created_at: string, updated_at: string, amount: { id: string, display_amount: string, full_amount: string }, asset: { id: string, symbol: string, type: BitcoinAssetType, precision: number }, checkout?: { id: string, url?: string | null, success_url?: string | null, return_url?: string | null, style_id?: string | null } | null } } } };
+export type CreateSendTransactionMutation = { payment: { transaction: { create_send: { id: string, wallet_id: string, node_id?: string | null, idempotency_key: string, direction: PaymentsTransactionDirection, status: PaymentsTransactionStatus, amount_sats?: string | null, fee?: string | null, payment_hash?: string | null, payment_request?: string | null, description?: string | null, error?: string | null, expires_at?: string | null, settled_at?: string | null, created_at: string, updated_at: string, amount: { id: string, display_amount: string, full_amount: string }, asset: { id: string, symbol: string, type: BitcoinAssetType, precision: number }, hold?: { state: PaymentsHoldState, amount_msat: string, min_final_cltv_delta: number, held_at?: string | null, htlc_expiry_height?: number | null, held_at_block_height?: number | null } | null, checkout?: { id: string, url?: string | null, success_url?: string | null, return_url?: string | null, style_id?: string | null } | null } } } };
 
 export type GetWalletSendContextQueryVariables = Exact<{
   id: Scalars['String']['input'];
@@ -2485,6 +2608,16 @@ export const SimplePaymentsEnvironmentFieldsFragmentDoc = `
   updated_at
 }
     `;
+export const PaymentsHoldFieldsFragmentDoc = `
+    fragment PaymentsHoldFields on PaymentsHold {
+  state
+  amount_msat
+  min_final_cltv_delta
+  held_at
+  htlc_expiry_height
+  held_at_block_height
+}
+    `;
 export const PaymentsCheckoutFieldsFragmentDoc = `
     fragment PaymentsCheckoutFields on PaymentsCheckout {
   id
@@ -2515,6 +2648,9 @@ export const PaymentsTransactionFieldsFragmentDoc = `
     precision
   }
   fee
+  hold {
+    ...PaymentsHoldFields
+  }
   payment_hash
   payment_request
   description
@@ -2527,7 +2663,8 @@ export const PaymentsTransactionFieldsFragmentDoc = `
     ...PaymentsCheckoutFields
   }
 }
-    ${PaymentsCheckoutFieldsFragmentDoc}`;
+    ${PaymentsHoldFieldsFragmentDoc}
+${PaymentsCheckoutFieldsFragmentDoc}`;
 export const SimplePaymentsTransactionFieldsFragmentDoc = `
     fragment SimplePaymentsTransactionFields on SimplePaymentsTransaction {
   id
@@ -2546,6 +2683,9 @@ export const SimplePaymentsTransactionFieldsFragmentDoc = `
     precision
   }
   fee
+  hold {
+    ...PaymentsHoldFields
+  }
   description
   settled_at
   created_at
@@ -2554,7 +2694,8 @@ export const SimplePaymentsTransactionFieldsFragmentDoc = `
     ...PaymentsCheckoutFields
   }
 }
-    ${PaymentsCheckoutFieldsFragmentDoc}`;
+    ${PaymentsHoldFieldsFragmentDoc}
+${PaymentsCheckoutFieldsFragmentDoc}`;
 export const FindManyTransactionsFieldsFragmentDoc = `
     fragment FindManyTransactionsFields on FindManyTransactions {
   list {
@@ -2747,6 +2888,39 @@ export const CreateReceiveTransactionDocument = `
   }
 }
     ${PaymentsTransactionFieldsFragmentDoc}`;
+export const CreateHoldReceiveDocument = `
+    mutation CreateHoldReceive($input: CreateHoldReceiveInput!) {
+  payment {
+    transaction {
+      create_hold_receive(input: $input) {
+        ...PaymentsTransactionFields
+      }
+    }
+  }
+}
+    ${PaymentsTransactionFieldsFragmentDoc}`;
+export const SettleHoldReceiveDocument = `
+    mutation SettleHoldReceive($input: SettleHoldReceiveInput!) {
+  payment {
+    transaction {
+      settle_hold_receive(input: $input) {
+        ...PaymentsTransactionFields
+      }
+    }
+  }
+}
+    ${PaymentsTransactionFieldsFragmentDoc}`;
+export const CancelHoldReceiveDocument = `
+    mutation CancelHoldReceive($input: CancelHoldReceiveInput!) {
+  payment {
+    transaction {
+      cancel_hold_receive(input: $input) {
+        ...PaymentsTransactionFields
+      }
+    }
+  }
+}
+    ${PaymentsTransactionFieldsFragmentDoc}`;
 export const CreateSendTransactionDocument = `
     mutation CreateSendTransaction($input: CreateSendTransactionInput!) {
   payment {
@@ -2892,6 +3066,15 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     },
     CreateReceiveTransaction(variables: CreateReceiveTransactionMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<CreateReceiveTransactionMutation> {
       return withWrapper((wrappedRequestHeaders) => client.request<CreateReceiveTransactionMutation>({ document: CreateReceiveTransactionDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'CreateReceiveTransaction', 'mutation', variables);
+    },
+    CreateHoldReceive(variables: CreateHoldReceiveMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<CreateHoldReceiveMutation> {
+      return withWrapper((wrappedRequestHeaders) => client.request<CreateHoldReceiveMutation>({ document: CreateHoldReceiveDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'CreateHoldReceive', 'mutation', variables);
+    },
+    SettleHoldReceive(variables: SettleHoldReceiveMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<SettleHoldReceiveMutation> {
+      return withWrapper((wrappedRequestHeaders) => client.request<SettleHoldReceiveMutation>({ document: SettleHoldReceiveDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'SettleHoldReceive', 'mutation', variables);
+    },
+    CancelHoldReceive(variables: CancelHoldReceiveMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<CancelHoldReceiveMutation> {
+      return withWrapper((wrappedRequestHeaders) => client.request<CancelHoldReceiveMutation>({ document: CancelHoldReceiveDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'CancelHoldReceive', 'mutation', variables);
     },
     CreateSendTransaction(variables: CreateSendTransactionMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<CreateSendTransactionMutation> {
       return withWrapper((wrappedRequestHeaders) => client.request<CreateSendTransactionMutation>({ document: CreateSendTransactionDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'CreateSendTransaction', 'mutation', variables);

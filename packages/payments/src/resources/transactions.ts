@@ -5,6 +5,7 @@ import { decryptAdminMacaroonWithMasterKey } from '../crypto/decryptAdminMacaroo
 import { PaymentSendError } from '../errors.js';
 import {
   getSdk,
+  type CreateHoldReceiveInput as ApiCreateHoldReceiveInput,
   type CreateReceiveTransactionInput,
   type CreateSendTransactionInput,
   type FindManyTransactionsFieldsFragment,
@@ -18,6 +19,7 @@ import { isAmountlessBolt11 } from './bolt11.js';
 import { translateSdkErrors } from './sdkErrors.js';
 import { selectSendNode } from './sendNode.js';
 import type {
+  CreateHoldReceiveInput,
   CreateReceiveInput,
   PreparedSend,
   PrepareSendParams,
@@ -45,6 +47,12 @@ function assertFeeLimitSats(feeLimitSats: string | undefined): void {
     throw new PaymentSendError(
       `feeLimitSats must be a whole number of sats, got "${feeLimitSats}".`,
     );
+  }
+}
+
+function assertCltvLimit(cltvLimit: number | undefined): void {
+  if (cltvLimit !== undefined && !(Number.isInteger(cltvLimit) && cltvLimit > 0)) {
+    throw new PaymentSendError(`cltvLimit must be a positive whole number, got ${cltvLimit}.`);
   }
 }
 
@@ -165,6 +173,46 @@ export class Transactions {
   }
 
   /**
+   * Creates a BTC invoice with your own payment hash. Nothing settles until
+   * you call {@link settleHold} with the preimage; until then the transaction
+   * stays `PENDING` and `hold.state` moves from `AWAITING_PAYMENT` to `HELD`
+   * when a payment arrives (also sent as the `payment.held` webhook).
+   */
+  async createHoldReceive(
+    input: CreateHoldReceiveInput,
+  ): Promise<PaymentsTransactionFieldsFragment> {
+    const { metadata, ...fields } = input;
+    const apiInput: ApiCreateHoldReceiveInput = { ...fields };
+    const serializedMetadata = serializeMetadata(metadata);
+    if (serializedMetadata) apiInput.metadata = serializedMetadata;
+
+    const res = await this.#sdk.CreateHoldReceive({ input: apiInput });
+    return res.payment.transaction.create_hold_receive;
+  }
+
+  /**
+   * Settles a held payment with the preimage of its payment hash (64 hex
+   * characters). Settling a receive that is already settled returns it.
+   */
+  async settleHold(
+    transactionId: string,
+    preimage: string,
+  ): Promise<PaymentsTransactionFieldsFragment> {
+    const res = await this.#sdk.SettleHoldReceive({
+      input: { transaction_id: transactionId, preimage },
+    });
+    return res.payment.transaction.settle_hold_receive;
+  }
+
+  /** Cancels a hold receive that is not settled yet. Any held payment goes back to the payer. */
+  async cancelHold(transactionId: string): Promise<PaymentsTransactionFieldsFragment> {
+    const res = await this.#sdk.CancelHoldReceive({
+      input: { transaction_id: transactionId },
+    });
+    return res.payment.transaction.cancel_hold_receive;
+  }
+
+  /**
    * Sends a Lightning / Taproot Asset payment from a wallet — the SDK equivalent
    * of the amboss-rails send dialog.
    *
@@ -186,13 +234,14 @@ export class Transactions {
    * {@link forgetSend} to drop them or to pick up rotated node credentials.
    */
   async send(params: SendParams): Promise<SendResult> {
-    const { destination, onUpdate, signal, allowSelfPayment, feeLimitSats } = params;
+    const { destination, onUpdate, signal, allowSelfPayment, feeLimitSats, cltvLimit } = params;
     const timeoutSeconds = params.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS;
 
     if (!params.password?.trim()) {
       throw new PaymentSendError('A non-empty password is required to send from any wallet.');
     }
     assertFeeLimitSats(feeLimitSats);
+    assertCltvLimit(cltvLimit);
 
     // 1–2. Resolve the node endpoint + decrypted macaroon. A wrong password
     //      fails here, before any transaction is created.
@@ -240,6 +289,7 @@ export class Transactions {
       signal,
       allowSelfPayment,
       feeLimitSats,
+      cltvLimit,
     });
 
     return { transaction, payment };
@@ -264,6 +314,7 @@ export class Transactions {
    */
   async retryPayment(paymentId: string, options: RetryPaymentOptions = {}): Promise<SendResult> {
     assertFeeLimitSats(options.feeLimitSats);
+    assertCltvLimit(options.cltvLimit);
     const transaction = await this.findOne(paymentId);
 
     if (transaction.status !== 'FAILED') {
@@ -286,6 +337,7 @@ export class Transactions {
       timeoutSeconds: DEFAULT_TIMEOUT_SECONDS,
       allowSelfPayment: options.allowSelfPayment,
       feeLimitSats: options.feeLimitSats,
+      cltvLimit: options.cltvLimit,
     });
 
     return { transaction, payment };
@@ -395,11 +447,13 @@ export class Transactions {
       signal?: AbortSignal;
       allowSelfPayment?: boolean;
       feeLimitSats?: string;
+      cltvLimit?: number;
     },
   ): Promise<NodePaymentResult> {
-    const { amountSats, timeoutSeconds, onUpdate, signal, allowSelfPayment } = options;
+    const { amountSats, timeoutSeconds, onUpdate, signal, allowSelfPayment, cltvLimit } = options;
     const feeLimitSats = options.feeLimitSats ?? DEFAULT_FEE_LIMIT_SATS;
     const selfPayment = allowSelfPayment ? { allow_self_payment: true } : {};
+    const cltv = cltvLimit !== undefined ? { cltv_limit: cltvLimit } : {};
     // The node rejects `amt` for an invoice that encodes an amount, and a retry
     // only knows the persisted `amount_sats`, so the invoice itself decides.
     const amt = amountSats && isAmountlessBolt11(paymentRequest) ? amountSats : undefined;
@@ -424,6 +478,7 @@ export class Transactions {
               fee_limit_sat: feeLimitSats,
               timeout_seconds: timeoutSeconds,
               ...selfPayment,
+              ...cltv,
             },
             ...(prepared.groupKeyBase64 ? { group_key: prepared.groupKeyBase64 } : {}),
           },
@@ -436,6 +491,7 @@ export class Transactions {
             fee_limit_sat: feeLimitSats,
             timeout_seconds: timeoutSeconds,
             ...selfPayment,
+            ...cltv,
           },
         });
   }
