@@ -1,4 +1,8 @@
-export type PaymentEventType = 'payment.pending' | 'payment.completed' | 'payment.failed';
+export type PaymentEventType =
+  | 'payment.pending'
+  | 'payment.held'
+  | 'payment.completed'
+  | 'payment.failed';
 
 export type PaymentDirection = 'send' | 'receive';
 
@@ -19,6 +23,19 @@ export type PaymentDetails = {
   payment_request: string;
 };
 
+/**
+ * Set on a hold receive. `held_at` and the heights are set once the node holds
+ * an incoming payment; `htlc_expiry_height` is the earliest CLTV expiry among
+ * the held HTLCs.
+ */
+export type PaymentHold = {
+  amount_msat: string;
+  min_final_cltv_delta: number;
+  held_at: string | null;
+  htlc_expiry_height: number | null;
+  held_at_block_height: number | null;
+};
+
 export type PaymentEventData = {
   id: string;
   fee: AssetAmount | null;
@@ -32,6 +49,8 @@ export type PaymentEventData = {
   exchange_rate: string | null;
   settle_amount: AssetAmount;
   payment_details: PaymentDetails;
+  /** Present on hold receives only. */
+  hold?: PaymentHold | null;
 };
 
 export type PaymentEvent = {

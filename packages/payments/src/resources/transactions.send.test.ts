@@ -298,6 +298,75 @@ describe('Transactions.send', () => {
     assert.deepEqual(ops, []);
   });
 
+  it('leaves cltv_limit to the node by default', async () => {
+    const host = await startNode([{ result: { status: 'SUCCEEDED', payment_hash: 'ph' } }]);
+    const transactions = new Transactions(fakeClient(host));
+
+    await transactions.send({
+      walletId: 'w1',
+      password: PASSWORD,
+      destination: { bolt11: FIXED_AMOUNT_BOLT11 },
+    });
+
+    assert.equal('cltv_limit' in (lastBody as object), false);
+  });
+
+  it('forwards cltvLimit to LND', async () => {
+    const host = await startNode([{ result: { status: 'SUCCEEDED', payment_hash: 'ph' } }]);
+    const transactions = new Transactions(fakeClient(host));
+
+    await transactions.send({
+      walletId: 'w1',
+      password: PASSWORD,
+      destination: { bolt11: FIXED_AMOUNT_BOLT11 },
+      cltvLimit: 144,
+    });
+
+    assert.equal((lastBody as { cltv_limit?: number }).cltv_limit, 144);
+  });
+
+  it('forwards cltvLimit to litd for a Taproot Asset wallet', async () => {
+    const host = await startNode([
+      { result: { payment_result: { status: 'SUCCEEDED', payment_hash: 'ph' } } },
+    ]);
+    const transactions = new Transactions(
+      fakeClient(
+        host,
+        'LIVE',
+        { id: 'tx1', status: 'PENDING', payment_request: FIXED_AMOUNT_BOLT11 },
+        TEAM_ID,
+        'TAPROOT_ASSET',
+      ),
+    );
+
+    await transactions.send({
+      walletId: 'w1',
+      password: PASSWORD,
+      destination: { bolt11: FIXED_AMOUNT_BOLT11 },
+      cltvLimit: 144,
+    });
+
+    assert.equal((lastBody as SendAssetPaymentBody).payment_request.cltv_limit, 144);
+  });
+
+  it('rejects a cltvLimit that is not a positive whole number before creating a transaction', async () => {
+    const { client, ops } = withCallLog(fakeClient('http://127.0.0.1:1'));
+    const transactions = new Transactions(client);
+
+    for (const cltvLimit of [0, -1, 1.5, Number.NaN]) {
+      await assert.rejects(
+        transactions.send({
+          walletId: 'w1',
+          password: PASSWORD,
+          destination: { bolt11: FIXED_AMOUNT_BOLT11 },
+          cltvLimit,
+        }),
+        /cltvLimit must be a positive whole number/,
+      );
+    }
+    assert.deepEqual(ops, []);
+  });
+
   it('accepts any non-empty sandbox password and returns payment: null', async () => {
     // No node should be contacted for sandbox — point at an unroutable host
     // so any accidental node call would fail the test.

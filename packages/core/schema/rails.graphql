@@ -162,6 +162,10 @@ type BitcoinAssetValue {
   usd_value: String!
 }
 
+input CancelHoldReceiveInput {
+  transaction_id: String!
+}
+
 type CapitalChart {
   """Periods without a balance snapshot are left out"""
   chart: [CapitalPeriod!]!
@@ -240,6 +244,28 @@ input CreateCheckoutStyleInput {
   brand_color: String
   display_name: String
   name: String!
+}
+
+input CreateHoldReceiveInput {
+  """Invoice amount in millisatoshis"""
+  amount_msat: String!
+  description: String
+
+  """Seconds until the invoice expires. Defaults to 600, at most 86400."""
+  expires_in_seconds: Int
+  idempotency_key: String
+  metadata: String
+
+  """
+  Blocks the final HTLC must have left before it expires. Defaults to 80.
+  """
+  min_final_cltv_delta: Int
+
+  """
+  SHA-256 of a preimage only the caller knows, as 64 hex characters. The invoice is created with this payment hash.
+  """
+  payment_hash: String!
+  wallet_id: String!
 }
 
 input CreateInvoiceInput {
@@ -605,6 +631,10 @@ type FindManyWebhookEvents {
 }
 
 input FindOneTransactionLightningInput {
+  """
+  A receive and a send can share a payment hash. Without a direction the newest of them is returned.
+  """
+  direction: PaymentsTransactionDirection
   payment_hash: String
 }
 
@@ -1154,6 +1184,36 @@ enum PaymentsEnvironmentType {
   SANDBOX
 }
 
+"""
+Set on a receive whose invoice was created with the caller's payment hash. The node holds the incoming payment until it is settled with the preimage or canceled.
+"""
+type PaymentsHold {
+  """Invoice amount in millisatoshis"""
+  amount_msat: String!
+
+  """When the node started holding the payment"""
+  held_at: String
+
+  """Block height when the node started holding the payment"""
+  held_at_block_height: Int
+
+  """
+  Earliest CLTV expiry height among the held HTLCs. The node cancels the payment shortly before it.
+  """
+  htlc_expiry_height: Int
+  min_final_cltv_delta: Int!
+  state: PaymentsHoldState!
+}
+
+"""Where a hold receive is, read from the transaction status."""
+enum PaymentsHoldState {
+  AWAITING_PAYMENT
+  CANCELED
+  EXPIRED
+  HELD
+  SETTLED
+}
+
 type PaymentsKyb {
   avg_ticket_size: KybTicketSize!
   description: String!
@@ -1200,6 +1260,7 @@ type PaymentsTransaction {
   exchange_rate: String
   expires_at: String
   fee: String
+  hold: PaymentsHold
   id: String!
   idempotency_key: String!
 
@@ -1482,6 +1543,12 @@ input SetAutomatedAssetInput {
 """
 Trimmed node representation returned in list views and as a nested reference. Contains only public identity fields (pubkey, alias, sockets). See DeployedNode for the full type, which includes state, credentials, and configuration.
 """
+input SettleHoldReceiveInput {
+  """The preimage of the payment hash, as 64 hex characters"""
+  preimage: String!
+  transaction_id: String!
+}
+
 type SimpleNode {
   alias: String
   id: String!
@@ -1512,6 +1579,7 @@ type SimplePaymentsTransaction {
   description: String
   direction: PaymentsTransactionDirection!
   fee: String
+  hold: PaymentsHold
   id: String!
 
   """
@@ -1933,11 +2001,14 @@ type TransactionMetadata {
 }
 
 type TransactionMutations {
+  cancel_hold_receive(input: CancelHoldReceiveInput!): PaymentsTransaction!
+  create_hold_receive(input: CreateHoldReceiveInput!): PaymentsTransaction!
   create_loop_in_swap(input: CreateLoopInSwapInput!): LoopInSwap!
   create_receive(input: CreateReceiveTransactionInput!): PaymentsTransaction!
   create_send(input: CreateSendTransactionInput!): PaymentsTransaction!
   create_swap_send(input: CreateSwapSendInput!): SwapSend!
   id: String!
+  settle_hold_receive(input: SettleHoldReceiveInput!): PaymentsTransaction!
 }
 
 type TransactionQueries {

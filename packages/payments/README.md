@@ -217,6 +217,41 @@ branding ID is the last part of the branding page's URL.
 `findOne` and `findMany` also return `checkout`. It is `null` for receives made
 without one.
 
+#### Hold receives
+
+A hold receive is an invoice made with a payment hash you supply. When a payment
+arrives the node holds it instead of settling, and you decide what happens: settle
+it with the preimage, or cancel it and the payment goes back to the payer. Live BTC
+wallets only, and the node's macaroon must allow `SettleInvoice` (bake and store a
+new one if creating fails with `HOLD_INVOICE_SETTLE_NOT_PERMITTED`).
+
+```ts
+const transaction = await payments.transactions.createHoldReceive({
+  wallet_id: walletId,
+  payment_hash: paymentHash, // sha256 of a preimage only you know, hex
+  amount_msat: '1000500',
+  min_final_cltv_delta: 80, // optional, blocks the final HTLC must have left
+  expires_in_seconds: 600, // optional
+  description: 'Order #1234', // optional
+  idempotency_key, // optional
+  metadata: { order_id: '1234' }, // optional
+});
+
+transaction.hold?.state; // 'AWAITING_PAYMENT'
+```
+
+When the payment arrives, `hold.state` becomes `HELD` and the `payment.held` webhook
+fires with `data.hold.htlc_expiry_height` (the earliest CLTV expiry among the held
+HTLCs) and `data.hold.held_at_block_height`. Settle or cancel before that height:
+
+```ts
+await payments.transactions.settleHold(transaction.id, preimage); // payment.completed
+await payments.transactions.cancelHold(transaction.id); // payment.failed
+```
+
+Settling a receive that is already settled returns it. A payment held past the
+maximum hold time (24 hours), or close to its HTLC expiry, is canceled by the node.
+
 #### Sending
 
 `transactions.send` mirrors the dashboard send flow without the UI. It creates the
@@ -258,6 +293,8 @@ If the invoice was already paid (a genuine duplicate, or a replayed `idempotency
 To pay an invoice your own team issued — for example, your Taproot Asset wallet's invoice from your BTC wallet — pass `allowSelfPayment: true`. It is off by default.
 
 To cap routing fees, pass `feeLimitSats` (the most the node may spend on fees, in sats). Without it the node is given no practical limit, so set one for production payouts — for example 1% of the amount with a small floor.
+
+To cap how long the payment's HTLCs may stay locked, pass `cltvLimit` (in blocks). The node only picks routes whose total CLTV delta fits. Without it the node's own limit applies.
 
 **Sandbox wallets** need no node or macaroon, but a non-empty `password` is
 still mandatory so sandbox and production sends use the same call shape. Any
@@ -345,7 +382,7 @@ const { transaction, payment } = await payments.transactions.retryPayment(paymen
 ```
 
 To retry a self-payment, pass the flag again:
-`retryPayment(paymentId, { allowSelfPayment: true })`. `feeLimitSats` works the same way.
+`retryPayment(paymentId, { allowSelfPayment: true })`. `feeLimitSats` and `cltvLimit` work the same way.
 
 It relies on a cached macaroon: call `prepareSend({ walletId, password })`
 or `send` before retrying. Without one, it fails with a `PaymentSendError` asking you to

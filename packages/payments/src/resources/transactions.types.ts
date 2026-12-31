@@ -1,10 +1,21 @@
 import type {
+  CreateHoldReceiveInput as ApiCreateHoldReceiveInput,
   CreateReceiveTransactionInput,
   PaymentsTransactionFieldsFragment,
 } from '../generated/sdk.js';
 import type { NodePaymentResult, PaymentLifecycleStatus } from '../node/types.js';
 
 export type CreateReceiveInput = Omit<CreateReceiveTransactionInput, 'metadata'> & {
+  /** Arbitrary metadata stored on the transaction and sent on its webhooks (serialized to JSON). */
+  metadata?: Record<string, string>;
+};
+
+/**
+ * A receive whose invoice carries a payment hash you supply. The node holds an
+ * incoming payment until you call `settleHold` with the preimage or
+ * `cancelHold`. Live BTC wallets only.
+ */
+export type CreateHoldReceiveInput = Omit<ApiCreateHoldReceiveInput, 'metadata'> & {
   /** Arbitrary metadata stored on the transaction and sent on its webhooks (serialized to JSON). */
   metadata?: Record<string, string>;
 };
@@ -93,6 +104,12 @@ export interface SendParams extends PrepareSendParams {
    * no practical limit; set a cap for production payouts.
    */
   feeLimitSats?: string;
+  /**
+   * Most blocks the payment's HTLCs may stay locked on the first hop, as a
+   * positive whole number. The node only picks routes whose total CLTV delta
+   * fits. Unset, the node's own limit applies.
+   */
+  cltvLimit?: number;
 }
 
 export interface RetryPaymentOptions {
@@ -100,6 +117,8 @@ export interface RetryPaymentOptions {
   allowSelfPayment?: boolean;
   /** Same as {@link SendParams.feeLimitSats}. */
   feeLimitSats?: string;
+  /** Same as {@link SendParams.cltvLimit}. */
+  cltvLimit?: number;
 }
 
 export interface SendResult {

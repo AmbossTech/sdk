@@ -126,6 +126,26 @@ Pass `checkout: {}` for a page with no URLs or branding. The page lives as long
 as the invoice. Still wait for the `payment.completed` webhook before you ship
 the order: the payer might never reach your `success_url`.
 
+### Hold receives
+
+`createHoldReceive` makes an invoice with a payment hash you supply, in
+millisatoshis. The node holds an incoming payment until you call
+`settleHold(transactionId, preimage)` or `cancelHold(transactionId)`. Live BTC
+wallets only, and the node's macaroon must allow `SettleInvoice`.
+
+```ts
+const transaction = await payments.transactions.createHoldReceive({
+  wallet_id: walletId,
+  payment_hash: paymentHash,
+  amount_msat: '1000500',
+});
+```
+
+When a payment arrives, `transaction.hold.state` becomes `HELD` and the
+`payment.held` webhook carries `data.hold.htlc_expiry_height` and
+`data.hold.held_at_block_height`. Settle or cancel before that expiry height.
+The node cancels a payment held for more than 24 hours.
+
 ### Paying with a stablecoin
 
 A payer without Lightning can pay the same receive with a stablecoin, such as
@@ -192,6 +212,7 @@ Notes:
 - If the invoice was already paid (duplicate, or a replayed `idempotencyKey`), the SDK detects the returned `COMPLETED` transaction and resolves with `payment.status === 'SUCCEEDED'` without re-paying on the node. `payment.paymentPreimage` is `undefined` in this case.
 - To pay an invoice your own team issued (for example, your Taproot Asset wallet's invoice from your BTC wallet), pass `allowSelfPayment: true`. It is off by default.
 - Pass `feeLimitSats` to cap routing fees, in sats. Without it the node is given no practical limit, so set one for production payouts (for example 1% of the amount with a small floor). `retryPayment` takes it too.
+- Pass `cltvLimit` to cap how many blocks the payment's HTLCs may stay locked. The node only picks routes whose total CLTV delta fits. `retryPayment` takes it too.
 
 **Sandbox wallets** need no node, but a non-empty `password` remains mandatory
 so the sandbox request matches production. Any non-empty value such as
@@ -350,7 +371,7 @@ PaymentEvent {
   id: string;
   wallet_id: string;
   node_id: string | null;
-  event_type: 'payment.pending' | 'payment.completed' | 'payment.failed';
+  event_type: 'payment.pending' | 'payment.held' | 'payment.completed' | 'payment.failed';
   environment: 'sandbox' | 'production';
   environment_id: string;
   data: {
@@ -370,6 +391,13 @@ PaymentEvent {
       payment_type: 'bolt11' | 'bolt12' | 'onchain' | 'lnurl';
       payment_request: string;
     };
+    hold?: {                        // hold receives only
+      amount_msat: string;
+      min_final_cltv_delta: number;
+      held_at: string | null;
+      htlc_expiry_height: number | null;
+      held_at_block_height: number | null;
+    } | null;
   };
 }
 ```

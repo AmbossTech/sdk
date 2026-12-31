@@ -29,6 +29,9 @@ export type { NodePaymentResult, PaymentLifecycleStatus } from './node/types.js'
 // classes themselves rather than duplicating the generated types by hand.
 export type CreateReceiveParams = Parameters<Transactions['createReceive']>[0];
 export type CreateReceiveResult = Awaited<ReturnType<Transactions['createReceive']>>;
+export type CreateHoldReceiveParams = Parameters<Transactions['createHoldReceive']>[0];
+export type HoldReceiveResult = Awaited<ReturnType<Transactions['createHoldReceive']>>;
+export type PaymentsHold = NonNullable<HoldReceiveResult['hold']>;
 
 export type SwapOption = Awaited<ReturnType<Swaps['options']>>[number];
 export type CreateSwapParams = Parameters<Swaps['create']>[0];
@@ -47,6 +50,7 @@ export type {
   PaymentEvent,
   PaymentEventData,
   PaymentEventType,
+  PaymentHold,
   PaymentStatus,
   PaymentType,
   VerifyWebhookEventInput,
